@@ -1,0 +1,30 @@
+{
+  "id": "oracle-redwood",
+  "parent": "v004",
+  "stage": "lod1",
+  "note": "仅移除 Lot 接地封底，保留可见底面",
+  "recess_rows": [
+    2,
+    5
+  ],
+  "diameter_m": 32,
+  "lobby_m": 5,
+  "floor_m": 4,
+  "tower_rows": 7,
+  "wing_rows": 6,
+  "segments": 32,
+  "band_m": 0.52,
+  "category": "office",
+  "pier_segments": 8,
+  "end_recess": {
+    "rows": [
+      2,
+      5
+    ],
+    "width_m": 13.6,
+    "depth_m": 2.6,
+    "rise_m": 1.65
+  },
+  "details": true,
+  "open_ground": true
+}

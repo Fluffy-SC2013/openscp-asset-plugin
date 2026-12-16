@@ -1,0 +1,10 @@
+{
+  "id": "oracle-redwood",
+  "diameter_m": 32,
+  "lobby_m": 5,
+  "floor_m": 4,
+  "tower_rows": 7,
+  "wing_rows": 6,
+  "segments": 64,
+  "band_m": 0.52
+}

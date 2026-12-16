@@ -1,0 +1,32 @@
+{
+  "id": "oracle-redwood",
+  "parent": "v005",
+  "stage": "lod1",
+  "note": "R3 对齐原版办公楼宽度，双入口，替换屋顶及雨棚亮圈材质",
+  "recess_rows": [
+    2,
+    5
+  ],
+  "diameter_m": 32,
+  "lobby_m": 5,
+  "floor_m": 4,
+  "tower_rows": 7,
+  "wing_rows": 6,
+  "segments": 32,
+  "band_m": 0.52,
+  "category": "office",
+  "pier_segments": 8,
+  "end_recess": {
+    "rows": [
+      2,
+      5
+    ],
+    "width_m": 13.6,
+    "depth_m": 2.6,
+    "rise_m": 1.65
+  },
+  "details": true,
+  "open_ground": true,
+  "model_scale": 2,
+  "entrances": true
+}

@@ -1,0 +1,19 @@
+{
+  "id": "oracle-redwood",
+  "parent": "v002",
+  "stage": "lod1",
+  "note": "办公楼 LOD1，合并非凹口层轮廓，精简圆塔和柱廊分段",
+  "recess_rows": [
+    2,
+    5
+  ],
+  "diameter_m": 32,
+  "lobby_m": 5,
+  "floor_m": 4,
+  "tower_rows": 7,
+  "wing_rows": 6,
+  "segments": 32,
+  "band_m": 0.52,
+  "category": "office",
+  "pier_segments": 8
+}

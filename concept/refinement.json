@@ -1,0 +1,15 @@
+{
+  "id": "oracle-redwood",
+  "parent": "v001",
+  "stage": "refinement",
+  "note": "长翼负 X 侧中段内退，露出圆塔弧面，保留上下边带",
+  "recess_rows": [2, 5],
+  "budget": null,
+  "diameter_m": 32,
+  "lobby_m": 5,
+  "floor_m": 4,
+  "tower_rows": 7,
+  "wing_rows": 6,
+  "segments": 64,
+  "band_m": 0.52
+}

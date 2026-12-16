@@ -1,0 +1,66 @@
+"""Agent CLI. One JSON response on stdout. Blender stays in background."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parent
+workspace = root.parent/"tmp"/"oracle-redwood"
+from metrics import digest
+
+
+def run(args):
+    blender = args.blender or shutil.which("blender") or "D:/blender/blender.exe"
+    cmd = [blender,"-b","--factory-startup","-Y","-t","12","--python-exit-code","1"]
+    if args.action in ("build","build-full"):
+        if args.revision:
+            raise ValueError("build uses the configured recipe parent")
+        cmd += ["-P",str(root/"build.py")]
+        if args.action == "build-full":
+            cmd += ["--","--report-only"]
+    else:
+        if not re.fullmatch(r"v[0-9]{3,}",args.revision or ""):
+            raise ValueError("Expected a revision such as v005")
+        folder = workspace/args.revision
+        files = json.loads((folder/"report.json").read_text(encoding="utf8"))["files"]
+        for name, expected in files.items():
+            if Path(name).name != name or digest(folder/name) != expected:
+                raise ValueError("Modified snapshot: "+name)
+        cmd += [str(folder/"oracle.blend"),"-P",str(root/"worker.py"),"--",
+                args.action,str(Path(args.plugin_root).resolve())]
+    proc = subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                          encoding="utf8",errors="replace")
+    if proc.returncode:
+        raise RuntimeError(proc.stdout[-1600:])
+    if args.action in ("build","build-full"):
+        args.revision = re.search(r"ASSET_REVISION (v\d+)",proc.stdout)[1]
+        args.action = "full" if args.action == "build-full" else "validate"
+        return run(args)
+    result = json.loads(re.search(r"ASSET_JSON (.+)",proc.stdout)[1])
+    if args.action in ("export","full"):
+        dest = Path(result["native"]["output"])
+        preview = subprocess.run([blender,"-b","--factory-startup","-Y","-t","12",
+                                  "--python-exit-code","1","-P",str(root/"preview.py"),
+                                  "--",str(dest)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                                 encoding="utf8",errors="replace")
+        if preview.returncode:
+            raise RuntimeError(preview.stdout[-1600:])
+        result["native"] = json.loads((dest/"audit.json").read_text(encoding="utf8"))
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action",choices=["build","build-full","inspect","validate","sample","export","full"])
+    parser.add_argument("revision",nargs="?")
+    parser.add_argument("--blender",default=os.getenv("BLENDER_PATH"))
+    parser.add_argument("--plugin-root",default=root.parent/"tmp")
+    try:
+        print(json.dumps({"ok":True,**run(parser.parse_args())}))
+    except Exception as error:
+        print(json.dumps({"ok":False,"error":str(error)}))
+        sys.exit(1)
