@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 from metrics import measure
 
-action, plugin = sys.argv[sys.argv.index("--")+1:]
+action, plugin, site_path = sys.argv[sys.argv.index("--")+1:]
 folder = Path(bpy.data.filepath).parent
 scene = bpy.context.scene
 config = json.loads((folder/"oracle.json").read_text(encoding="utf8"))
@@ -24,18 +24,22 @@ if config.get("open_ground") and result["ground_faces"]:
 if config.get("stage") == "lod1":
     limit = json.loads((root/"budgets.json").read_text())["triangle_caps"][config["category"]][0]
     result["remaining"] = limit-result["triangles"]
-    if result["remaining"] < 0 and action != "full":
+    if result["remaining"] < 0 and action not in ("full","site"):
         raise ValueError("Triangle limit exceeded")
 if action == "validate":
     for obj in scene.objects:
         if obj.type == "MESH" and obj.data.validate():
             raise ValueError("Invalid mesh "+obj.name)
-if action in ("sample","export","full"):
+if action in ("sample","export","full","site"):
     sys.path.insert(0,plugin)
     import ny_facade as addon
     from ny_facade import native_asset
     addon.register()
-    if action == "full":
+    if action == "site":
+        if not all(hasattr(addon,k) for k in ("lot_native","lot_paint","lights")):
+            raise ValueError("site requires the full SC5 Asset Editor plugin root")
+        config["site"] = json.loads(Path(site_path).read_text(encoding="utf8"))
+    if action in ("full","site"):
         from full_native import export
         result["native"] = export(scene,config,folder,addon,native_asset,limit)
     if action == "export":

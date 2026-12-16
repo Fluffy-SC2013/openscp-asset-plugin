@@ -31,7 +31,7 @@ def run(args):
             if Path(name).name != name or digest(folder/name) != expected:
                 raise ValueError("Modified snapshot: "+name)
         cmd += [str(folder/"oracle.blend"),"-P",str(root/"worker.py"),"--",
-                args.action,str(Path(args.plugin_root).resolve())]
+                args.action,str(Path(args.plugin_root).resolve()),str(Path(args.site).resolve())]
     proc = subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                           encoding="utf8",errors="replace")
     if proc.returncode:
@@ -41,11 +41,13 @@ def run(args):
         args.action = "full" if args.action == "build-full" else "validate"
         return run(args)
     result = json.loads(re.search(r"ASSET_JSON (.+)",proc.stdout)[1])
-    if args.action in ("export","full"):
+    if args.action in ("export","full","site"):
         dest = Path(result["native"]["output"])
+        script = "site_preview.py" if args.action=="site" else "preview.py"
+        extra = [str(Path(args.plugin_root).resolve())] if args.action=="site" else []
         preview = subprocess.run([blender,"-b","--factory-startup","-Y","-t","12",
-                                  "--python-exit-code","1","-P",str(root/"preview.py"),
-                                  "--",str(dest)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                                  "--python-exit-code","1","-P",str(root/script),
+                                  "--",str(dest),*extra],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                                  encoding="utf8",errors="replace")
         if preview.returncode:
             raise RuntimeError(preview.stdout[-1600:])
@@ -55,8 +57,9 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action",choices=["build","build-full","inspect","validate","sample","export","full"])
+    parser.add_argument("action",choices=["build","build-full","inspect","validate","sample","export","full","site"])
     parser.add_argument("revision",nargs="?")
+    parser.add_argument("--site",default=root/"site.json")
     parser.add_argument("--blender",default=os.getenv("BLENDER_PATH"))
     parser.add_argument("--plugin-root",default=root.parent/"tmp")
     try:

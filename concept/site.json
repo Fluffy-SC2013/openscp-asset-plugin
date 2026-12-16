@@ -1,0 +1,26 @@
+{
+  "schema": "openscp.site/1",
+  "size_m": [95, 152],
+  "resolution": 512,
+  "tiles": [1, 8, 9, 11, 2],
+  "paint": [
+    {"region": 1, "rect": [-45.5,-74,-36,74]},
+    {"region": 1, "rect": [36,-74,45.5,74]},
+    {"region": 1, "rect": [-36,70,36,74]},
+    {"region": 1, "rect": [-36,-74,36,-70]},
+    {"region": 3, "rect": [37,-62,38,62]},
+    {"region": 3, "rect": [-38,-26,-37,62]},
+    {"region": 2, "rect": [-47.5,-45,-22,-26]},
+    {"region": 2, "rect": [-8,-76,11,-58]},
+    {"region": 4, "rect": [-47.5,-40,-24,-31]},
+    {"region": 4, "rect": [-3,-76,6,-60]}
+  ],
+  "lighting": {
+    "anchors": ["Entry.West.canopy","Entry.South.canopy"],
+    "offsets_m": [-3,3],
+    "color": [1.0,0.78,0.52],
+    "intensity": 2.2,
+    "radius_m": 4.5,
+    "length_m": 7.5
+  }
+}

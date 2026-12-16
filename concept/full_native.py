@@ -11,7 +11,8 @@ from verify_native import verify
 def export(scene,cfg,folder,addon,native_asset,limit):
     if not cfg.get("open_ground"):
         raise ValueError("Expected open-ground model")
-    dest = Path(tempfile.mkdtemp(prefix=folder.name+"-full-",dir=folder.parent))
+    suffix = "-site-" if "site" in cfg else "-full-"
+    dest = Path(tempfile.mkdtemp(prefix=folder.name+suffix,dir=folder.parent))
     print("OUTPUT",dest,flush=True)
     # Preserve each source polygon and its material while assembling one export mesh.
     sources = sorted((o for o in scene.objects if o.type=="MESH" and o.name!="Backdrop"),
@@ -132,11 +133,17 @@ def export(scene,cfg,folder,addon,native_asset,limit):
     if cfg.get("entrances") and "Office_surfaces_020" in (dest/"surfaces.json").read_text(encoding="utf8"):
         raise ValueError("R2 emissive atlas found")
     print("COVERAGE",coverage,expected,flush=True)
+    if "site" in cfg:
+        import site_adapter
+        source = site_adapter.attach(obj,parts,cfg["site"])
     stats = native_asset.native_export(bpy.context,str(dest/"oracle.glb"))
     print("STATS",stats["windows"],stats["triangles"],stats["warnings"],flush=True)
     audit = verify(dest,limit,expected_windows=expected,enforce_budget=False)
     audit.update(scale=scale,dimensions=stats["dimensionsMeters"],source=folder.name,output=str(dest),coverage=coverage,mode="full",
                  budget_enforced=False,source_faces=len(mesh.polygons),warnings=stats["warnings"])
+    if "site" in cfg:
+        audit["site"] = site_adapter.check(dest,cfg["site"],source)
+        audit["mode"] = "site"
     scene.render.filepath = str(dest/"preview.png")
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(dest/"oracle.blend"))
