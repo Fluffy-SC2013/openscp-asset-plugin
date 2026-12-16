@@ -1,9 +1,4 @@
 """Agent adapter for SC5 Asset Editor 1.35.9 full edition, Blender background only."""
-import base64
-import hashlib
-import json
-
-import zlib
 
 import bpy
 import numpy as np
@@ -84,73 +79,32 @@ def attach(obj,parts,recipe):
         other.select_set(False)
     obj.select_set(True)
     ctx.view_layer.objects.active = obj
-    return labels,expected
+    return dict(size=recipe["size_m"],lights=len(expected),positions=expected,
+                region_pixels=np.bincount(labels.ravel(),minlength=5).tolist())
 
 
-def check(dest,recipe,source):
-    labels,expected = source
-    read = lambda name: json.loads((dest/name).read_bytes())
-    native = read("oracle.native.json")
-    doc = read("oracle.lotpaint.json")
-    lot, = native["nativeLots"]
-    if (not np.allclose(lot["size"],recipe["size_m"]) or not np.allclose(lot["offset"],[0,0],atol=.001)
-            or [lot["baseTile"]]+[int(c[3]) for c in lot["colors"]]!=recipe["tiles"]
-            or zlib.decompress(base64.b64decode(doc["mask"]))!=labels.tobytes()):
-        raise ValueError("Lot dimensions, tiles or mask changed during export")
-    with (dest/"oracle.lot.package").open("rb") as stream:
-        if stream.read(4)!=b"DBPF":
-            raise ValueError("Invalid ground package")
-    lights = read("oracle.lights.json")["instances"]
-    if {lamp["name"] for lamp in lights} != set(expected):
-        raise ValueError("Light identities changed")
-    if len(lights)!=len(expected) or hashlib.sha256((dest/"oracle.lights.json").read_bytes()).hexdigest()!=native["lightManifest"]["sha256"]:
-        raise ValueError("Light count or manifest hash mismatch")
-    for light in lights:
-        matrix = light["matrix"]
-        if (light["type"]!="SPOT" or light["control"]!="NATIVE_NIGHT"
-                or not np.allclose(matrix[3:6],[0,0,-1],atol=.001)
-                or not np.allclose(matrix[9:],expected[light["name"]],atol=.001)):
-            raise ValueError("Light position or direction changed")
-    write_ground(dest,lot,labels)
-    (dest/"site.json").write_text(json.dumps(recipe,indent=2),encoding="utf8")
-    return dict(size=lot["size"],lights=len(lights),region_pixels=np.bincount(labels.ravel(),minlength=5).tolist())
-
-
-def write_ground(dest,lot,labels):
-    """Workbench storage starts at -Y. The package encoder flips Y separately."""
-    raw = base64.b64decode(lot["maskRgba"],validate=True)
-    n = len(labels)
-    rgba = np.frombuffer(raw,np.uint8).reshape(n,n,4)
-    decoded = np.max((rgba>127)*np.arange(1,5),axis=2)
-    if not np.array_equal(decoded,labels):
-        raise ValueError("Native selector orientation/region mismatch")
-    def srgb(row):
-        return [round(255*(12.92*x if x<=.0031308 else 1.055*x**(1/2.4)-.055))
-                for x in row[:3]]
-    pitch = max(lot["size"])/n
-    width,height = [max(1,round(m/pitch)) for m in lot["size"]]
-    ix = ((np.arange(width)+.5)*n/width).astype(int)
-    iy = ((np.arange(height)+.5)*n/height).astype(int)
-    raw = rgba[np.ix_(iy,ix)].tobytes()
-    spec = dict(format="openscp.lot-ground",version=1,name="Oracle R3",
-                size=lot["size"],width=width,height=height,metersPerPixel=pitch,baseTile=lot["baseTile"],
-                tilePeriod=lot["period"],colors=[srgb(r)+[r[3]] for r in lot["colors"]],
-                slots=[bool(np.any(labels==k)) for k in range(1,5)],
-                borderColors=[srgb(r) for r in lot["borderColors"]],
-                borderPatternIndices=[r[3] for r in lot["borderColors"]],
-                borderWidths=lot["borderWidths"],colorHeights=lot["colorHeights"],borderHeights=lot["borderHeights"])
-    base = dest/"assets"/"lot"/"authored"
-    base.mkdir(parents=True)
-    (base/"mask.rgba").write_bytes(raw)
-    (base/"ground.json").write_text(json.dumps(spec,indent=2),encoding="utf8")
-    # This is a reviewable fragment, never a replacement for an existing scene.
-    keys = ("size","tilePeriod","baseTile","borderColors","borderWidths","colorHeights")
-    fields = {k:spec[k] for k in keys}
-    fields["colors"] = [dict(rgba=c,authored=True) for c in spec["colors"]]
-    fields["borderPatterns"] = spec["borderPatternIndices"]
-    fields["mask"] = {"kind":"source"}
-    style = {k:spec[k] for k in ("tilePeriod","baseTile","colors","borderColors",
-                                "borderWidths","borderPatternIndices","colorHeights")}
-    style.update(authored=True,colorsAuthored=spec["slots"])
-    patch = dict(lot=fields,editor=dict(workbench=dict(lotSize=lot["size"],lotStyle=style)))
-    (dest/"ground.fragment.json").write_text(json.dumps(patch,indent=2),encoding="utf8")
+def check_reopened(owner,lot,recipe,expected):
+    from ny_facade import lot_paint,lights
+    if not (owner.visible_get() and lot.visible_get()):
+        raise ValueError("Building and lot must be visible to OpenSCP")
+    if not np.array_equal(lot_paint.mask(lot),raster(recipe)):
+        raise ValueError("Reopened mask differs")
+    if [int(r.native_index) for r in lot.ny_lot_regions]!=recipe["tiles"]:
+        raise ValueError("Reopened tiles differ")
+    if not np.allclose(lot.dimensions.xy,recipe["size_m"]):
+        raise ValueError("Reopened lot size differs")
+    if lot not in lot_paint.export_targets(bpy.context,[owner]):
+        raise ValueError("Lot binding lost")
+    lamps = [o for o in bpy.context.scene.objects if lights.is_light(o)]
+    if any(o.parent!=owner or not o.visible_get() for o in lamps):
+        raise ValueError("Lamp binding or visibility lost")
+    origin = Vector((lot.location.x,lot.location.y,0))
+    items = lights.collect(bpy.context,[owner],origin,1)["instances"]
+    if len(items)!=expected["lights"] or {x["name"] for x in items}!=set(expected["positions"]):
+        raise ValueError("Lamp identity mismatch")
+    for item in items:
+        matrix = item["matrix"]
+        if (item["type"]!="SPOT" or not np.allclose(matrix[3:6],[0,0,-1],atol=.001)
+                or not np.allclose(matrix[9:],expected["positions"][item["name"]],atol=.001)):
+            raise ValueError("Lamp position or direction changed")
+    return lamps

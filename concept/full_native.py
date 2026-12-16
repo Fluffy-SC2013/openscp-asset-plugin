@@ -135,15 +135,16 @@ def export(scene,cfg,folder,addon,native_asset,limit):
     print("COVERAGE",coverage,expected,flush=True)
     if "site" in cfg:
         import site_adapter
-        source = site_adapter.attach(obj,parts,cfg["site"])
-    stats = native_asset.native_export(bpy.context,str(dest/"oracle.glb"))
-    print("STATS",stats["windows"],stats["triangles"],stats["warnings"],flush=True)
-    audit = verify(dest,limit,expected_windows=expected,enforce_budget=False)
-    audit.update(scale=scale,dimensions=stats["dimensionsMeters"],source=folder.name,output=str(dest),coverage=coverage,mode="full",
-                 budget_enforced=False,source_faces=len(mesh.polygons),warnings=stats["warnings"])
-    if "site" in cfg:
-        audit["site"] = site_adapter.check(dest,cfg["site"],source)
-        audit["mode"] = "site"
+        site = site_adapter.attach(obj,parts,cfg["site"])
+        (dest/"site.json").write_text(json.dumps(cfg["site"],indent=2),encoding="utf8")
+        audit = dict(source=folder.name,mode="site",output=str(dest),site=site,
+                     blend=str(dest/"oracle.blend"),coverage=coverage,source_faces=len(mesh.polygons))
+    else:
+        stats = native_asset.native_export(bpy.context,str(dest/"oracle.glb"))
+        audit = verify(dest,limit,expected_windows=expected,enforce_budget=False)
+        audit.update(scale=scale,dimensions=stats["dimensionsMeters"],source=folder.name,
+                     output=str(dest),coverage=coverage,mode="full",budget_enforced=False,
+                     source_faces=len(mesh.polygons),warnings=stats["warnings"])
     scene.render.filepath = str(dest/"preview.png")
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(dest/"oracle.blend"))

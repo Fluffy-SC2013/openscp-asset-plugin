@@ -7,20 +7,17 @@ from mathutils import Vector
 
 dest,plugin = map(Path,sys.argv[sys.argv.index("--")+1:])
 sys.path.insert(0,str(plugin))
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from site_adapter import check_reopened
 import ny_facade as addon
 addon.register()
 bpy.ops.wm.open_mainfile(filepath=str(dest/"oracle.blend"),load_ui=False,use_scripts=False)
 scene = bpy.context.scene
 lot, = [o for o in scene.objects if addon.lot_paint.is_lot(o)]
 owner = scene.objects["Oracle.Redwood.Full"]
-paint = json.loads((dest/"oracle.lotpaint.json").read_bytes())
-if addon.lot_paint.source_document(lot)["mask"] != paint["mask"]:
-    raise ValueError("Reopened mask differs")
-if lot not in addon.lot_paint.export_targets(bpy.context,[owner]):
-    raise ValueError("Lot binding lost")
-lights = [o for o in scene.objects if addon.lights.is_light(o)]
-if any(o.parent!=owner for o in lights) or len(lights)!=len(json.loads((dest/"oracle.lights.json").read_bytes())["instances"]):
-    raise ValueError("Lamp binding lost")
+recipe = json.loads((dest/"site.json").read_bytes())
+audit = json.loads((dest/"audit.json").read_bytes())
+lights = check_reopened(owner,lot,recipe,audit["site"])
 scene.objects["Backdrop"].hide_render=True
 scene.render.engine="CYCLES"
 scene.cycles.samples=5
@@ -51,12 +48,6 @@ for name in ("site","lights"):
     cam.rotation_euler=(-direction).to_track_quat("-Z","Y").to_euler()
     scene.render.filepath=str(dest/(name+".png"))
     bpy.ops.render.render(write_still=True)
-base = dest/"assets"/"lot"/"authored"
-meta = json.loads((base/"ground.json").read_bytes())
-length = (base/"mask.rgba").stat().st_size
-if length != meta["width"]*meta["height"]*4:
-    raise ValueError("Workbench mask length mismatch")
-audit = json.loads((dest/"audit.json").read_bytes())
-audit["site"].update(reopened=True,workbench_mask_bytes=length)
+audit["site"]["reopened"] = True
 (dest/"audit.json").write_text(json.dumps(audit,indent=2),encoding="utf8")
 print("SITE_REOPEN_OK")
