@@ -47,8 +47,16 @@ def pockets(tree, low, high, axis, sign, z, cfg):
 
 
 def checked_layout(obj,parts,bounds,line):
-    verts = [obj.matrix_world@v.co for v in obj.data.vertices]
-    faces = [tuple(f.vertices) for f in obj.data.polygons]
+    # Optional semantic selection keeps trusses, ducts and vents out of the scan.
+    selected = set(line.get("scan_parts",[]))
+    indices = {}
+    faces = []
+    for poly in obj.data.polygons:
+        if not selected or parts[poly.index] in selected:
+            faces.append(tuple(indices.setdefault(i,len(indices)) for i in poly.vertices))
+    if not indices:
+        raise ValueError("Empty lighting scan selection")
+    verts = [obj.matrix_world@obj.data.vertices[i].co for i in indices]
     yield from analyze(verts,faces,line)
 
 
@@ -67,6 +75,9 @@ def analyze(vertices,faces,line):
     tree = BVHTree.FromPolygons(verts,faces)
     low,high = (Vector([fn(v[i] for v in verts) for i in range(3)]) for fn in (min,max))
     accepted = []
+    if cfg.get("piers"):
+        piers = [list(world.transposed()@Vector(p)) for p in cfg["piers"]]
+        line = dict(line,structure=dict(cfg,piers=piers))
     for label,start,end,settings,meta in candidates(tree,low,high,line):
         delta = end-start if end is not None else Vector()
         if end is not None and (delta.length<.1 or
@@ -130,6 +141,17 @@ def candidates(tree,low,high,line):
     if not 1<=pitch<=12 or not 0<line["offset_m"]<line["radius_m"] or not 1<=line["length_m"]<=500:
         raise ValueError("Invalid facade scan dimensions")
     fill = dict(line,radius_m=cfg["fill_radius_m"],intensity=line["intensity"]*cfg["fill_gain"])
+    # Ordered pier centres also handle colonnades oblique to all four scan axes.
+    piers = [Vector(p) for p in cfg.get("piers",[])]
+    for a,b in zip(piers,piers[1:]):
+        a.z=b.z=low.z+line["height_m"]
+        tangent=(b-a).normalized()
+        inset=cfg["pier_clearance_m"]+cfg.get("pier_radius_m",0)
+        if (b-a).length<2*inset+1:
+            continue
+        start,end=a+tangent*inset,b-tangent*inset
+        if tree.ray_cast((start+end)/2,Vector((0,0,1)),line["radius_m"])[0] is not None:
+            yield "Column.Bay",start,end,line,dict(bay_m=(end-start).length)
     for label,axis,sign in (("Xmin",0,-1),("Xmax",0,1),("Ymin",1,-1),("Ymax",1,1)):
         if low.z+line["height_m"]<high.z:
             for start,end in bays(tree,low,high,axis,sign,line):

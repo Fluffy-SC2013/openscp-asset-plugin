@@ -2,6 +2,19 @@
 
 双击 ASSET-Studio.cmd 或运行 python concept/studio.py。Windows 需要 Python、Tk、Pillow 和 NumPy。后台建模使用 Blender 自带的 Python 与 NumPy。可设 BLENDER_PATH，否则查找 PATH 和 D:/blender/blender.exe。已验证 Blender 5.1.1。
 
+## 17 State Street · 弧面办公楼
+
+在建筑类型中选择「弧面办公楼」，生成预览后点击「导出原生版」。按钮使用正在显示的已保存版本。修改参数后需先重新生成。原生转换仅支持零旋转、不带停车场的弧面塔楼。需要 SC5 Asset Editor 1.35.9 完整版。SC5_PLUGIN_ROOT 指向包含 ny_facade 的目录，找不到时界面会提示选择。
+
+~~~powershell
+python concept/studio.py concept/state17.json
+python concept/studio.py --native '上一步输出的版本目录' '包含 ny_facade 的目录'
+~~~
+
+每次转换新建 native- 随机子目录。tower.blend 包含一栋合并后的建筑、居中 Lot 和原生灯具。提交游戏测试只需这个文件。audit.json 记录三角面、各区覆盖与灯位，surfaces.json 记录每面贴图及 UV。原始 blockout.blend 保留独立组件和预览材质。两种材质表现不同，预览图不代表游戏效果。
+
+参考图给定 42 层，配方按 1 层大堂与 41 层重复窗格解释。96 × 94 米平面、10 米大堂与 6.2 米标准层高是游戏尺度估计。塔冠和机房另计。tower.radius_fraction 是半径与短边之比，segments 控制圆弧分段，column_bays 用奇数保证正中留门，module_m 是窗格目标宽度。机房 plant 与其附属钢架 braces 可以开关。通用扫描可用 scan_parts 排除屋顶设备，structure.piers 指定有序柱心，雨棚使用 anchor_angle 指定灯列朝向。
+
 ## 工作流程
 
 - 无参考图时选择建筑类型、尺寸、楼层和组件，点击「生成白模与三视图」。3D 视图用鼠标拖转、滚轮缩放。它按面深度近似排序，只看体量。透明楼梯和停车线请看渲染或打开 Blender。
@@ -12,7 +25,7 @@
 
 ## 配方约定
 
-宽 32–120 米，深 24–120 米，2–36 层，层高 4–10 米。rotation 单位度。box、court、step 是参数化模板。custom 的 plates 按起始楼层编号指定轮廓，首层必填。坐标相对于中心归一化到 [-0.5,0.5]，不用重复起点。一个楼层一个简单闭环，沿用至下一条记录。参考 studio_custom.json。
+宽 32–120 米，深 24–120 米，2–80 层，层高 4–10 米。rotation 单位度。box、court、step 是参数化模板。custom 的 plates 按起始楼层编号指定轮廓，首层必填。坐标相对于中心归一化到 [-0.5,0.5]，不用重复起点。一个楼层一个简单闭环，沿用至下一条记录。参考 studio_custom.json。
 
 components 可选 fan、pipes、tank、escape。roof_xy 可按名称指定屋顶局部米坐标，例如 {"tank":[10,5]}。自定义轮廓需要检查组件支撑和间距。escape 是一张南向四边形，2 个三角面，程序生成交替梯段、栏杆和踏步的透明蒙版并打包进 .blend。自定义南墙有退缩时应关闭或手动移位。此处验证了 Blender 透贴，尚未验证游戏透明通道。
 

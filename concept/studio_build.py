@@ -69,28 +69,32 @@ def build(dest):
     cap=caps[cfg["category"]][0]
     w,d,n,h=cfg["width"],cfg["depth"],cfg["floors"],cfg["pitch"]
     shape=cfg["shape"]
-    if not (shape in ("box","court","step","custom") and 32<=w<=120 and 24<=d<=120
-            and type(n)==int and 2<=n<=36 and 4<=h<=10):
+    if not (shape in ("box","court","step","custom","quarter") and 32<=w<=120 and 24<=d<=120
+            and type(n)==int and 2<=n<=80 and 4<=h<=10):
         raise ValueError("Invalid dimensions, floors or shape")
     components=cfg["components"]
-    if not set(components)<=set(("fan","tank","pipes","escape")):
+    if not set(components)<=set(("fan","tank","pipes","escape","plant","braces")):
         raise ValueError("Unknown component")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     white=material("Plaster",(.84,.83,.79))
     wall=material("Clay",(.56,.59,.61))
     steel=material("Steel",(.18,.22,.25))
-    body=[]
-    for i in range(n):
-        xy=section(cfg,i)
-        body.append(prism("Level",xy,i*h,h-.35,wall))
-        body.append(prism("Cornice",[(x*1.013,y*1.013) for x,y in xy],(i+1)*h-.35,.35,white))
-    for k,x in zip(("fan","pipes","tank"),(-.23*w,0,.23*w)):
-        if k in components:
-            anchor=cfg.get("roof_xy",{}).get(k,[x,.17*d])
-            roof(k,*anchor,n*h,white,steel)
-    if "escape" in components:
-        escape(-.34*w,-d/2,n if shape!="step" else n//2,h)
+    if shape=="quarter":
+        from quarter_tower import build as tower
+        body=tower(cfg,white,steel)
+    else:
+        body=[]
+        for i in range(n):
+            xy=section(cfg,i)
+            body.append(prism("Level",xy,i*h,h-.35,wall))
+            body.append(prism("Cornice",[(x*1.013,y*1.013) for x,y in xy],(i+1)*h-.35,.35,white))
+        for k,x in zip(("fan","pipes","tank"),(-.23*w,0,.23*w)):
+            if k in components:
+                anchor=cfg.get("roof_xy",{}).get(k,[x,.17*d])
+                roof(k,*anchor,n*h,white,steel)
+        if "escape" in components:
+            escape(-.34*w,-d/2,n if shape!="step" else n//2,h)
     rotation=Matrix.Rotation(math.radians(cfg.get("rotation",0)),4,'Z')
     bpy.context.view_layer.update()
     meshes=list(scene.objects)
@@ -107,6 +111,9 @@ def build(dest):
         faces.extend(tuple(base+i for i in f.vertices) for f in o.data.polygons)
     line=json.loads((root/"site.json").read_text())["lighting"]["perimeter"]
     line["structure"]["sample_pitch_m"]=h
+    if shape=="quarter":
+        line["structure"].update(piers=[list(o.matrix_world.translation) for o in body[2:]],
+                                 pier_radius_m=.009*min(w,d))
     lamps=[]
     for name,a,b,s,info in analyze(vertices,faces,line):
         lamps.append(dict(label=name,start=list(a),end=list(b) if b is not None else None,
@@ -156,14 +163,26 @@ def build(dest):
     scene.render.resolution_x,scene.render.resolution_y=960,768
     scene.render.resolution_percentage=100
     pts=[o.matrix_world@Vector(p) for o in meshes+[ground] for p in o.bound_box]
-    for key,v in [("front",(.62,-1,.54)),("rear",(-.78,1,.52)),("top",(.01,-.1,1))]:
+    views=[("front",(.62,-1,.54)),("rear",(-.78,1,.52)),("top",(.01,-.1,1))]
+    if shape=="quarter":
+        views=[("front",(.94,-1,.49)),("rear",(-.78,1,.6)),("top",(.001,-.01,1))]
+        scene.render.resolution_x,scene.render.resolution_y=900,1360
+        scene.world.use_nodes=True
+        bg=scene.world.node_tree.nodes.get("Background")
+        bg.inputs["Color"].default_value=(.66,.78,1,1)
+        bg.inputs["Strength"].default_value=.74
+        scene.cycles.samples=5
+    for key,v in views:
+        if key=="top" and shape=="quarter":
+            scene.render.resolution_y=900
         direction=(rotation@Vector(v)).normalized()
         q=(-direction).to_track_quat("-Z","Y")
         view=[q.inverted()@pt for pt in pts]
         lo,hi=(Vector([fn(p[i] for p in view) for i in range(3)]) for fn in (min,max))
         cam.location=q@((lo+hi)/2)+direction*650
         cam.rotation_euler=q.to_euler()
-        cam.data.ortho_scale=1.12*max(hi.x-lo.x,(hi.y-lo.y)*1.25)
+        aspect=scene.render.resolution_x/scene.render.resolution_y
+        cam.data.ortho_scale=1.1*max((hi.x-lo.x)/min(1,aspect),(hi.y-lo.y)*max(1,aspect))
         scene.render.filepath=str(dest/(key+".png"))
         if key=="front":
             for screen in bpy.data.screens:

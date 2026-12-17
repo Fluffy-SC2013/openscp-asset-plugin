@@ -133,10 +133,14 @@ def attach(obj,parts,recipe):
     for name in spec.get("anchors",[]):
         low,high = bounds(name)
         axis = int(high.y-low.y>high.x-low.x)
+        tangent = Vector((1-axis,axis,0))
+        if "anchor_angle" in spec:
+            angle = math.radians(spec["anchor_angle"])
+            tangent = Vector((math.cos(angle),math.sin(angle),0))
         for j,offset in enumerate(spec["offsets_m"]):
             pos = (low+high)*.5
             pos.z = low.z-.15
-            pos[axis] += offset
+            pos += tangent*offset
             if not low[axis]<pos[axis]<high[axis]:
                 raise ValueError("Light outside canopy")
             place(f"{name}.down.{j}",pos,Vector((0,0,-spec["length_m"])),spec,"SPOT")

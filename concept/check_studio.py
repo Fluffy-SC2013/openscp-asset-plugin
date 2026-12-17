@@ -35,3 +35,27 @@ assert np.array_equal(labels,raster(recipe))
 stroke["polygon"]=[[-26,-8],[18,-20],[25,9],[-12,22],[-16,9]]
 assert set(np.unique(raster(recipe)))=={0,1,4}
 print("ASSET-9 geometry & masks OK")
+
+# ASSET-10. Check facade topology independently of native material availability.
+import bpy
+import quarter_tower
+from components import material
+bpy.ops.wm.read_factory_settings(use_empty=True)
+cfg=json.loads((root/"state17.json").read_text())
+body=quarter_tower.build(cfg,material("Plaster",(.8,.8,.8)),material("Steel",(.2,.2,.2)))
+office,lobby,*columns=body
+assert len(columns)==cfg["tower"]["column_bays"]+1
+assert office["facade_rows"]+1==42
+assert sum(p.material_index==0 for p in office.data.polygons)==cfg["tower"]["segments"]
+assert sum(p.material_index==1 for p in office.data.polygons)==4
+objects=list(bpy.context.scene.objects)
+assert len([o for o in objects if o.name.startswith("Entry.leaf")])==4
+total=0
+for o in objects:
+    o.data.calc_loop_triangles()
+    total+=len(o.data.loop_triangles)
+    assert not any(all(abs((o.matrix_world@o.data.vertices[i].co).z)<.001 for i in f.vertices)
+                   for f in o.data.polygons),o.name
+cap=json.loads((root/"budgets.json").read_text())["triangle_caps"][cfg["category"]][0]
+assert total<=cap
+print("ASSET-10 quarter tower OK",total,cap)

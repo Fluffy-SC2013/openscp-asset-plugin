@@ -35,6 +35,16 @@ def launch(dest):
                                 stdout=log,stderr=subprocess.STDOUT)
 
 
+def native(dest,plugin):
+    """Build from a saved preview. Keep Blender logs independent of the design render."""
+    with tempfile.NamedTemporaryFile(prefix="native-",suffix=".log",dir=dest,delete=False) as log:
+        proc=subprocess.Popen([BLENDER,"-b","--factory-startup","-Y","-t","10",
+                               "--python-exit-code","1",str(dest/"blockout.blend"),
+                               "-P",str(ROOT/"studio_native.py"),"--",str(plugin)],
+                              stdout=log,stderr=subprocess.STDOUT)
+        return proc,Path(log.name)
+
+
 def load(path):
     data=json.loads(path.read_text(encoding="utf-8-sig"))
     data["references"]=[str((path.parent/f).resolve()) for f in data.get("references",[])]
@@ -42,6 +52,11 @@ def load(path):
 
 
 if __name__=="__main__":
+    if len(sys.argv)==4 and sys.argv[1]=="--native":
+        proc,log=native(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve())
+        code=proc.wait()
+        print(log.read_text(encoding="utf8",errors="replace")[-1200:])
+        sys.exit(code)
     if len(sys.argv)>1:
         dest=draft(load(Path(sys.argv[1])))
         print(dest,flush=True)

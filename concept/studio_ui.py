@@ -8,12 +8,12 @@ from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageTk,ImageOps
-from studio import ROOT, OUT, BLENDER, draft, launch, load
+from studio import ROOT, OUT, BLENDER, draft, launch, load, native
 
 NAVY="#15232e"
 PAPER="#f0f3f5"
 TEAL="#087969"
-SHAPES={"凹形公寓":"court","矩形楼":"box","退台楼":"step"}
+SHAPES={"凹形公寓":"court","矩形楼":"box","退台楼":"step","弧面办公楼":"quarter"}
 TYPES={"普通建筑":"standard","低层建筑":"low_rise","办公楼":"office","地标":"landmark","特殊大型":"special"}
 
 
@@ -57,6 +57,7 @@ class Studio(tk.Tk):
         f=row()
         self.shape=ttk.Combobox(f,values=list(SHAPES),width=11,state="readonly")
         self.kind=ttk.Combobox(f,values=list(TYPES),width=12,state="readonly")
+        self.shape.bind("<<ComboboxSelected>>",self.template)
         self.shape.pack(side="left")
         self.kind.pack(side="right")
         self.fields={}
@@ -68,11 +69,14 @@ class Studio(tk.Tk):
             ttk.Entry(f,textvariable=v,width=13).pack(side="right")
         label("03   组件与场地")
         self.flags={}
-        for i,(k,title) in enumerate([("fan","屋顶风机"),("pipes","管道"),("tank","水塔"),("escape","透贴消防梯"),("parking","双排停车场")]):
+        self.component_widgets={}
+        for i,(k,title) in enumerate([("fan","屋顶风机"),("pipes","管道"),("tank","水塔"),("escape","透贴消防梯"),("plant","屋顶机房"),("braces","斜撑钢架"),("parking","双排停车场")]):
             if not i%2:
                 f=row()
             flag=self.flags[k]=tk.BooleanVar()
-            tk.Checkbutton(f,text=title,bg="white",variable=flag,anchor="w",width=12).pack(side="left")
+            widget=tk.Checkbutton(f,text=title,bg="white",variable=flag,anchor="w",width=12)
+            widget.pack(side="left")
+            self.component_widgets[k]=widget
         f=row()
         ttk.Button(f,text="保存 Agent 任务",command=self.handoff).pack(side="left")
         ttk.Button(f,text="载入配方",command=self.read).pack(side="right")
@@ -88,6 +92,8 @@ class Studio(tk.Tk):
         for key,title in [("orbit","3D 旋转"),("front","正面"),("rear","背面"),("top","鸟瞰")]:
             ttk.Button(controls,text=title,command=lambda k=key:self.select(k)).pack(side="left",padx=2)
         ttk.Button(controls,text="打开目录",command=self.folder).pack(side="right")
+        self.export=ttk.Button(controls,text="导出原生版",command=self.export_tower,state="disabled")
+        self.export.pack(side="right")
         ttk.Button(controls,text="Blender",command=self.blender).pack(side="right",padx=6)
         self.status=tk.StringVar(value="选择预设开始，或载入已有配方")
         tk.Label(main,textvariable=self.status,bg=PAPER,fg=NAVY,anchor="w").pack(side="bottom",fill="x",pady=(10,0))
@@ -103,6 +109,22 @@ class Studio(tk.Tk):
             path=recent[-1].parent
             self.configure_recipe(load(path/"recipe.json"))
             self.display(path)
+
+    def template(self,event):
+        if SHAPES.get(self.shape.get())=="quarter":
+            cfg=load(ROOT/"state17.json")
+            cfg.update(references=self.refs,brief=self.brief.get("1.0","end").strip())
+            self.configure_recipe(cfg)
+        else:
+            for k in ("plant","braces"):
+                self.flags[k].set(False)
+        self.sync_components()
+
+    def sync_components(self):
+        tower=SHAPES.get(self.shape.get())=="quarter"
+        for k,widget in self.component_widgets.items():
+            enabled=k=="parking" or tower==(k in ("plant","braces"))
+            widget.configure(state="normal" if enabled else "disabled")
 
     def references(self,paths):
         for widget in self.strip.winfo_children():
@@ -124,7 +146,7 @@ class Studio(tk.Tk):
         self.references(list(dict.fromkeys(self.refs+list(files))))
 
     def configure_recipe(self,cfg):
-        self.extra={k:cfg[k] for k in ("plates","roof_xy") if k in cfg}
+        self.extra={k:cfg[k] for k in ("plates","roof_xy","tower","name") if k in cfg}
         if cfg["shape"]=="custom":
             self.shape.configure(values=[*SHAPES,"自定义轮廓"])
             self.shape.set("自定义轮廓")
@@ -139,6 +161,7 @@ class Studio(tk.Tk):
         self.brief.delete("1.0","end")
         self.brief.insert("1.0",cfg.get("brief",""))
         self.references(cfg.get("references",[]))
+        self.sync_components()
 
     def read(self):
         path=filedialog.askopenfilename(initialdir=OUT,filetypes=[("配方","*.json")])
@@ -155,7 +178,7 @@ class Studio(tk.Tk):
         values={k:(int if k=="floors" else float)(v.get()) for k,v in self.fields.items()}
         if "roof_xy" in self.extra:
             values["roof_xy"]=self.extra["roof_xy"]
-        if self.shape.get()=="自定义轮廓":
+        if self.shape.get() in ("自定义轮廓","弧面办公楼"):
             values.update(self.extra)
         return draft(dict(values,shape=SHAPES.get(self.shape.get(),"custom"),category=TYPES[self.kind.get()],
                      components=[k for k,v in self.flags.items() if k!="parking" and v.get()],
@@ -195,10 +218,47 @@ class Studio(tk.Tk):
 
     def display(self,dest):
         self.dest=dest
+        cfg=load(dest/"recipe.json")
+        ready=cfg["shape"]=="quarter" and not cfg["parking"] and not cfg["rotation"]
+        self.export.configure(state="normal" if ready else "disabled")
         self.mesh=json.loads((dest/"mesh.json").read_text())
         r=json.loads((dest/"report.json").read_text())
         self.status.set(f'{r["triangles"]} / {r["limit"]} 三角面    ·    {r["parking_spaces"]} 个车位    ·    {len(r["lighting_plan"])} 处补光建议    ·    拖动旋转，滚轮缩放')
         self.select("front")
+
+    def export_tower(self):
+        dest=self.dest
+        plugin=Path(os.getenv("SC5_PLUGIN_ROOT",r"D:/ea-games/simcity_offline/entity/new-version/SC5 Asset Editor 1.35.9"))
+        if not (plugin/"ny_facade"/"lot_paint.py").is_file():
+            selection=filedialog.askdirectory(title="选择可信的完整版 SC5 插件目录（包含 ny_facade）")
+            if not selection:
+                return
+            plugin=Path(selection)
+        try:
+            proc,log=native(dest,plugin)
+        except OSError as exc:
+            messagebox.showerror("导出失败",str(exc))
+            return
+        self.go.configure(state="disabled")
+        self.export.configure(state="disabled")
+        self.status.set("正在转换当前预览的原生材质、地块和照明…")
+        def poll():
+            if proc.poll() is None:
+                self.after(400,poll)
+                return
+            self.go.configure(state="normal")
+            if self.dest==dest:
+                self.export.configure(state="normal")
+            text=log.read_text(encoding="utf8",errors="replace")
+            lines=[line for line in text.splitlines() if line.startswith("NATIVE_FOLDER ")]
+            if proc.returncode or not lines:
+                self.status.set("原生导出失败")
+                messagebox.showerror("导出失败",text[-750:])
+                return
+            result=dest/lines[-1].split()[-1]
+            self.status.set("已重开核验    "+result.name+" / tower.blend")
+            os.startfile(result)
+        poll()
 
     def folder(self):
         OUT.mkdir(exist_ok=True,parents=True)
