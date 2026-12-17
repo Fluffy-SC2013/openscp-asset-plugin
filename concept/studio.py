@@ -39,10 +39,10 @@ def launch(dest,blender=None):
                                 stdout=log,stderr=subprocess.STDOUT)
 
 
-def native(dest,plugin):
+def native(dest,plugin,blender=None):
     """Build from a saved preview. Keep Blender logs independent of the design render."""
     with tempfile.NamedTemporaryFile(prefix="native-",suffix=".log",dir=dest,delete=False) as log:
-        proc=subprocess.Popen([BLENDER,"-b","--factory-startup","-Y","-t","10",
+        proc=subprocess.Popen([blender or BLENDER,"-b","--factory-startup","-Y","-t","10",
                                "--python-exit-code","1",str(dest/"blockout.blend"),
                                "-P",str(ROOT/"studio_native.py"),"--",str(plugin)],
                               stdout=log,stderr=subprocess.STDOUT)

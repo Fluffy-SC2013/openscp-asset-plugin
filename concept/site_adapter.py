@@ -82,9 +82,17 @@ def attach(obj,parts,recipe):
     if bpy.ops.ny_facade.lot_create(fit=False)!={'FINISHED'}:
         raise ValueError("Lot creation failed")
     lot = settings.ground
+    if "center_xy" in recipe:
+        lot.location.xy = recipe["center_xy"]
+        ctx.view_layer.update()
+        if any(abs((obj.matrix_world@v.co)[i]-lot.location[i])>size/2+.001
+               for v in obj.data.vertices for i,size in enumerate((w,d))):
+            raise ValueError("Building outside offset Lot")
     for region,index in zip(lot.ny_lot_regions,recipe["tiles"]):
         if region.native_index!=str(index):
             region.native_index = str(index)
+    for index,color in recipe.get("tints",{}).items():
+        lot.ny_lot_regions[int(index)].color=color
     lot_paint.store(lot,labels)
     lot_paint.refresh(lot)
     if not np.array_equal(lot_paint.mask(lot),labels):
@@ -188,6 +196,11 @@ def check_reopened(owner,lot,recipe,expected):
         raise ValueError("Reopened mask differs")
     if [int(r.native_index) for r in lot.ny_lot_regions]!=recipe["tiles"]:
         raise ValueError("Reopened tiles differ")
+    for i,color in recipe.get("tints",{}).items():
+        if not np.allclose(lot.ny_lot_regions[int(i)].color,color):
+            raise ValueError("Reopened Lot tint differs")
+    if "center_xy" in recipe and not np.allclose(lot.location.xy,recipe["center_xy"]):
+        raise ValueError("Reopened Lot centre differs")
     if not np.allclose(lot.dimensions.xy,recipe["size_m"]):
         raise ValueError("Reopened lot size differs")
     if lot not in lot_paint.export_targets(bpy.context,[owner]):

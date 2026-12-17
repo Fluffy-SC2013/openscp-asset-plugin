@@ -154,13 +154,16 @@ def export(scene,cfg,folder,addon,native_asset,limit):
 
 def audit_materials(obj,parts,addon,dest):
     from math import isfinite
-    from ny_facade import material_state, channels, resources
+    from ny_facade import material_state, channels, resources, cutouts
     mesh = obj.data
     materials = {}
     rows = []
     for f in mesh.polygons:
         m = mesh.materials[f.material_index]
-        if m.name not in materials:
+        if m.get("ny_cutout"):
+            key=json.loads(m["ny_cutout"])["style"]
+            materials[m.name]=("CUTOUT",key,"NY_CutoutUV")
+        elif m.name not in materials:
             state,role,_ = channels.face_state(obj,f.index,bpy.context.scene.ny_facade)
             state = material_state.recover(m,state)[0]
             key = state["roof_texture" if state["base_role"]=="ROOF" else "wall_texture"]
@@ -177,5 +180,5 @@ def audit_materials(obj,parts,addon,dest):
             if not isfinite(area) or area<1e-7:
                 raise ValueError(f"Invalid {layer} on {parts[f.index]} face {f.index}")
         rows.append(dict(face=f.index,part=parts[f.index],role=role,atlas=key,
-                         label=resources.INDEX[key]["name"],uv=layers))
+                         label=(cutouts if role=="CUTOUT" else resources).INDEX[key]["name"],uv=layers))
     (dest/"surfaces.json").write_text(json.dumps(rows,ensure_ascii=False,indent=1),encoding="utf8")

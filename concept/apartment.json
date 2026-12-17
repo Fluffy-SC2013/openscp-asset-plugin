@@ -1,0 +1,8 @@
+{
+  "name": "American courtyard apartments",
+  "shape": "court",
+  "category": "standard",
+  "components": ["fan", "pipes", "tank", "escape"],
+  "parking": true,
+  "scale": {"type": "R2", "ratio": [48, 32, 44.375]}
+}

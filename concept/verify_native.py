@@ -44,10 +44,10 @@ def read_glb(raw, up):
     return count,ground,payload
 
 
-def verify(dest,limit,expected_windows=32,enforce_budget=True):
-    glb = (dest/"oracle.glb").read_bytes()
-    lotm = (dest/"oracle.lotm").read_bytes()
-    stats = json.loads((dest/"oracle.native.json").read_bytes())
+def verify(dest,limit,expected_windows=32,enforce_budget=True,stem="oracle"):
+    glb = (dest/f"{stem}.glb").read_bytes()
+    lotm = (dest/f"{stem}.lotm").read_bytes()
+    stats = json.loads((dest/f"{stem}.native.json").read_bytes())
     count,ground,payload = read_glb(glb,1)
     require(payload==lotm,"Embedded LOTM differs from sidecar")
     magic,version,groups = struct.unpack_from("<4sII",lotm)

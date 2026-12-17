@@ -61,6 +61,35 @@ def section(cfg,i):
     return pts if area>0 else pts[::-1]
 
 
+def entrance(ring,h,white,steel):
+    """Prefer the street-facing bay nearest the centre, including courtyard returns."""
+    from components import box
+    edges=[]
+    for i,(a,b) in enumerate(zip(ring,ring[1:]+ring[:1])):
+        a,b=Vector(a),Vector(b)
+        if b.x>a.x and (b-a).length>=2:
+            edges.append(((max(a.x,-b.x,0), (a.y+b.y)/2),i,a,b))
+    if not edges:
+        raise ValueError("Need a south-facing entrance bay at least 2 m wide")
+    _,i,a,b=min(edges)
+    t=(b-a).normalized()
+    outward=Vector((t.y,-t.x))
+    span=min(6,(b-a).length*.85)
+    center=(a+b)/2
+    z=min(h*.75,4.2)
+    canopy=box("Canopy",(*(center+outward),z),(span,2.2,.22),white)
+    canopy.rotation_euler.z=math.atan2(t.y,t.x)
+    for sign in (-1,1):
+        mid=center+outward*.06+t*(sign*span*.15)
+        l,r=mid-t*span*.145,mid+t*span*.145
+        mesh=bpy.data.meshes.new("Entry")
+        mesh.from_pydata([(*l,0),(*r,0),(*r,z-.1),(*l,z-.1)],[],[(0,1,2,3)])
+        leaf=bpy.data.objects.new("Entry.panel",mesh)
+        bpy.context.collection.objects.link(leaf)
+        finish(leaf,"Entry.panel",steel)
+    return i
+
+
 def build(dest):
     if any((dest/name).exists() for name in ("blockout.blend","report.json","mesh.json","front.png")):
         raise FileExistsError("Use studio.py to create a new revision")
@@ -91,6 +120,8 @@ def build(dest):
         for i in range(n):
             xy=section(cfg,i)
             body.append(prism("Level",xy,i*h,h-.35,wall))
+            if i==0:
+                body[0]["entry_face"]=entrance(xy,h,white,steel)
             body.append(prism("Cornice",[(x*1.013,y*1.013) for x,y in xy],(i+1)*h-.35,.35,white))
         for k,x in zip(("fan","pipes","tank"),(-.23*w,0,.23*w)):
             if k in components:

@@ -97,7 +97,7 @@ class Studio(tk.Tk):
         for key,title in [("orbit","3D 旋转"),("front","正面"),("rear","背面"),("top","鸟瞰")]:
             ttk.Button(controls,text=title,command=lambda k=key:self.select(k)).pack(side="left",padx=2)
         ttk.Button(controls,text="打开目录",command=self.folder).pack(side="right")
-        self.export=ttk.Button(controls,text="导出原生版",command=self.export_tower,state="disabled")
+        self.export=ttk.Button(controls,text="导出原生版",command=self.export_native,state="disabled")
         self.export.pack(side="right")
         ttk.Button(controls,text="Blender",command=self.blender).pack(side="right",padx=6)
         tools=tk.Frame(main,bg=PAPER)
@@ -303,9 +303,7 @@ class Studio(tk.Tk):
 
     def display(self,dest):
         self.dest=dest
-        cfg=load(dest/"recipe.json")
-        ready=cfg["shape"]=="quarter" and not cfg["parking"] and not cfg["rotation"]
-        self.export.configure(state="normal" if ready else "disabled")
+        self.export.configure(state="normal")
         if self.orbit:
             self.orbit.release()
             self.orbit=None
@@ -316,7 +314,7 @@ class Studio(tk.Tk):
         self.status.set((dims+" m    ·    " if dims else "")+f'{r["triangles"]} / {r["limit"]} 三角面    ·    {r["parking_spaces"]} 个车位    ·    {len(r["lighting_plan"])} 处补光建议    ·    拖动旋转，滚轮缩放')
         self.select("front")
 
-    def export_tower(self):
+    def export_native(self):
         dest=self.dest
         plugin=Path(os.getenv("SC5_PLUGIN_ROOT",r"D:/ea-games/simcity_offline/entity/new-version/SC5 Asset Editor 1.35.9"))
         if not (plugin/"ny_facade"/"lot_paint.py").is_file():
@@ -346,7 +344,8 @@ class Studio(tk.Tk):
                 messagebox.showerror("导出失败",text[-750:])
                 return
             result=dest/lines[-1].split()[-1]
-            self.status.set("已重开核验    "+result.name+" / tower.blend")
+            filename=json.loads((result/"audit.json").read_text())["file"]
+            self.status.set("已重开核验    "+result.name+" / "+filename)
             os.startfile(result)
         poll()
 

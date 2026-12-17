@@ -27,7 +27,18 @@ def run(args):
         dest=draft(cfg)
         if launch(dest,args.blender).wait():
             raise RuntimeError(str(dest)+"\n"+(dest/"build.log").read_text(encoding="utf8",errors="replace")[-800:])
-        return dict(output=str(dest),**json.loads((dest/"report.json").read_text()))
+        result=dict(output=str(dest),**json.loads((dest/"report.json").read_text()))
+        if args.native:
+            from studio import native
+            proc,log=native(dest,Path(args.plugin_root).resolve(),args.blender)
+            code=proc.wait()
+            text=log.read_text(encoding="utf8",errors="replace")
+            marker=re.search(r"^NATIVE_FOLDER (native-[\w-]+)$",text,re.M)
+            if code or not marker:
+                raise RuntimeError(str(log)+"\n"+text[-900:])
+            folder=dest/marker[1]
+            result["native"]=dict(output=str(folder),**json.loads((folder/"audit.json").read_text()))
+        return result
     blender = args.blender or shutil.which("blender") or "D:/blender/blender.exe"
     cmd = [blender,"-b","--factory-startup","-Y","-t","12","--python-exit-code","1"]
     if args.action in ("build","build-full"):
@@ -75,11 +86,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action",choices=["scale","model","build","build-full","inspect","validate","sample","export","full","site"])
     parser.add_argument("revision",nargs="?")
+    parser.add_argument("--native",action="store_true",help="Convert the new Studio model and verify its saved scene")
     parser.add_argument("--site",default=root/"site.json")
     parser.add_argument("--point-strips",action="store_true",
                         help="Approximate LINE with POINT for older OpenSCP readers (site only)")
     parser.add_argument("--blender",default=os.getenv("BLENDER_PATH"))
-    parser.add_argument("--plugin-root",default=root.parent/"tmp")
+    parser.add_argument("--plugin-root",default=os.getenv("SC5_PLUGIN_ROOT",root.parent/"tmp"))
     try:
         print(json.dumps({"ok":True,**run(parser.parse_args())}))
     except Exception as error:
