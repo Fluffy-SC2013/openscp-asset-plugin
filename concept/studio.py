@@ -1,0 +1,50 @@
+"""Local ASSET Studio launcher. No remote requests or shell commands from recipes."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT=Path(__file__).resolve().parent
+OUT=ROOT.parent/"tmp"/"studio"
+BLENDER=os.getenv("BLENDER_PATH") or shutil.which("blender") or "D:/blender/blender.exe"
+
+
+def draft(config):
+    OUT.mkdir(parents=True,exist_ok=True)
+    dest=Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"),dir=OUT))
+    refs=[]
+    for i,name in enumerate(config.get("references",[])):
+        source=Path(name)
+        if source.suffix.lower() not in {".png",".jpg",".jpeg",".webp"}:
+            raise ValueError("Unsupported reference")
+        path=dest/f"ref-{i+1}{source.suffix.lower()}"
+        shutil.copyfile(source,path)
+        refs.append(path.name)
+    (dest/"recipe.json").write_text(json.dumps(dict(config,references=refs),indent=2,ensure_ascii=False),encoding="utf8")
+    return dest
+
+
+def launch(dest):
+    with (dest/"build.log").open("wb") as log:
+        return subprocess.Popen([BLENDER,"-b","--factory-startup","-Y","-t","10","--python-exit-code","1",
+                                 "-P",str(ROOT/"studio_build.py"),"--",str(dest)],
+                                stdout=log,stderr=subprocess.STDOUT)
+
+
+def load(path):
+    data=json.loads(path.read_text(encoding="utf-8-sig"))
+    data["references"]=[str((path.parent/f).resolve()) for f in data.get("references",[])]
+    return data
+
+
+if __name__=="__main__":
+    if len(sys.argv)>1:
+        dest=draft(load(Path(sys.argv[1])))
+        print(dest,flush=True)
+        sys.exit(launch(dest).wait())
+    from studio_ui import Studio
+    Studio().mainloop()

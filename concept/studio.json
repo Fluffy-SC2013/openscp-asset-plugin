@@ -1,0 +1,6 @@
+{
+  "shape":"court", "category":"standard", "width":48, "depth":32,
+  "floors":6, "pitch":6, "rotation":0,
+  "components":["fan","pipes","tank","escape"], "parking":true,
+  "references":[], "brief":""
+}

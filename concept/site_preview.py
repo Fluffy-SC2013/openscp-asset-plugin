@@ -26,12 +26,20 @@ scene.render.resolution_percentage=100
 cam=scene.camera
 sun=next(o for o in scene.objects if o.type=="LIGHT" and o.data.type=='SUN')
 sun.rotation_euler=(.45,-.65,0)
-for name in ("site","lights"):
+for name in ("site","lights","night"):
     if name=="site":
         target=lot.location+Vector((0,0,18))
         direction=Vector((-.62,-.71,1.28))
         cam.data.ortho_scale=230
         scene.render.resolution_x,scene.render.resolution_y=1050,900
+    elif name=="night":
+        target=lot.location+Vector((0,0,20))
+        direction=Vector((-1,-.65,.38))
+        cam.data.ortho_scale=185
+        scene.render.resolution_x,scene.render.resolution_y=1080,680
+        scene.view_settings.exposure=2
+        sun.data.energy=.06
+        scene.world.color=(.025,.03,.045)
     else:
         west=[o.location for o in lights if o.name.startswith("Entry.West")]
         if not west:

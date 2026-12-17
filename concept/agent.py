@@ -32,6 +32,8 @@ def run(args):
                 raise ValueError("Modified snapshot: "+name)
         cmd += [str(folder/"oracle.blend"),"-P",str(root/"worker.py"),"--",
                 args.action,str(Path(args.plugin_root).resolve()),str(Path(args.site).resolve())]
+        if args.action=="site" and args.point_strips:
+            cmd.append("point-strips")
     proc = subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                           encoding="utf8",errors="replace")
     if proc.returncode:
@@ -60,6 +62,8 @@ if __name__ == "__main__":
     parser.add_argument("action",choices=["build","build-full","inspect","validate","sample","export","full","site"])
     parser.add_argument("revision",nargs="?")
     parser.add_argument("--site",default=root/"site.json")
+    parser.add_argument("--point-strips",action="store_true",
+                        help="Approximate LINE with POINT for older OpenSCP readers (site only)")
     parser.add_argument("--blender",default=os.getenv("BLENDER_PATH"))
     parser.add_argument("--plugin-root",default=root.parent/"tmp")
     try:

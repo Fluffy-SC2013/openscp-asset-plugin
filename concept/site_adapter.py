@@ -1,6 +1,7 @@
 """Agent adapter for SC5 Asset Editor 1.35.9 full edition, Blender background only."""
 
 import bpy
+import math
 import numpy as np
 from mathutils import Vector
 
@@ -15,6 +16,10 @@ def raster(recipe):
     labels = np.zeros((n,n),dtype=np.uint8)
     axis = (np.arange(n)+.5)/n-.5
     for stroke in recipe["paint"]:
+        if "polygon" in stroke:
+            from lot_presets import paint
+            paint(labels,(w,d),stroke)
+            continue
         x0,y0,x1,y1 = stroke["rect"]
         k = stroke["region"]
         if not (-w/2<=x0<x1<=w/2 and -d/2<=y0<y1<=d/2 and type(k)==int and 0<=k<=4):
@@ -25,6 +30,43 @@ def raster(recipe):
             raise ValueError("Stroke smaller than a mask pixel")
         labels[np.ix_(rows,cols)] = k
     return labels
+
+
+def perimeter(bounds,spec):
+    """Oracle lobby union. Follow three Hall walls and the exposed circular arc."""
+    low,high = bounds(spec["hall"])
+    a,b = bounds(spec["rotunda"])
+    c = (a+b)/2
+    radius = (b.x-a.x)/2
+    gap = spec["offset_m"]
+    z = low.z+spec["height_m"]
+    if not (0<gap<spec["radius_m"] and low.z<z<min(high.z,b.z)
+            and abs(low.y-c.y)<radius and low.x<=a.x and high.x>=b.x):
+        raise ValueError("Invalid lobby geometry or perimeter offset")
+    left,right = low.x-gap,high.x+gap
+    back = high.y+gap
+    path = [(left,low.y,z),(left,back,z),(right,back,z),(right,low.y,z)]
+    for start,end in zip(path,path[1:]):
+        start,end = Vector(start),Vector(end)
+        count = max(1,round((end-start).length/spec["length_m"]))
+        for i in range(count):
+            yield start.lerp(end,i/count),start.lerp(end,(i+1)/count)
+    # Leave the west and south canopies to their own downlights.
+    outer = radius+gap
+    angle = math.asin((low.y-c.y)/outer)
+    clearance = math.asin(7.3/outer)
+    for u,v in [(math.pi-angle,math.pi-clearance),
+                (math.pi+clearance,1.5*math.pi-clearance),
+                (1.5*math.pi+clearance,2*math.pi+angle)]:
+        if u>=v:
+            continue
+        step = min(spec["length_m"]/outer,2*math.acos((radius+gap*.65)/outer))
+        n = math.ceil((v-u)/step)
+        def point(i):
+            t = u+(v-u)*i/n
+            return Vector((c.x+outer*math.cos(t),c.y+outer*math.sin(t),z))
+        for i in range(n):
+            yield point(i),point(i+1)
 
 
 def attach(obj,parts,recipe):
@@ -48,22 +90,48 @@ def attach(obj,parts,recipe):
     if not np.array_equal(lot_paint.mask(lot),labels):
         raise ValueError("Lot paint round trip failed")
     p = ctx.scene.ny_light_settings
-    spec = recipe["lighting"]
-    if (not 0<=spec["intensity"]<=50 or not .75<=spec["radius_m"]<=500
-            or not .05<=spec["length_m"]<=500 or len(spec["color"])!=3
-            or not all(0<=c<=1 for c in spec["color"])):
-        raise ValueError("Invalid light parameters")
-    p.preset = "GROUND_DOWN"
-    p.color = spec["color"]
-    p.intensity = spec["intensity"]
-    p.radius,p.inner_radius,p.length = spec["radius_m"],.75,spec["length_m"]
     expected = {}
-    for name in spec["anchors"]:
+    records = {}
+    origin = Vector((lot.location.x,lot.location.y,0))
+
+    def bounds(name):
         verts = [obj.matrix_world@obj.data.vertices[i].co for f in obj.data.polygons
                  if parts[f.index]==name for i in f.vertices]
         if not verts:
-            raise ValueError("Missing entrance anchor: "+name)
-        low,high = (Vector([fn(v[i] for v in verts) for i in range(3)]) for fn in (min,max))
+            raise ValueError("Missing lighting anchor: "+name)
+        return tuple(Vector([fn(v[i] for v in verts) for i in range(3)]) for fn in (min,max))
+
+    def place(name,pos,delta,s,kind):
+        cull = s.get("cull","Far")
+        inner = s.get("inner_radius_m",.75)
+        gloss = s.get("specular",.5)
+        if not (0<=s["intensity"]<=50 and 0<=inner<=s["radius_m"]<=500
+                and .05<=delta.length<=500 and len(s["color"])==3
+                and all(0<=x<=1 for x in s["color"]) and 0<=gloss<=20
+                and cull in ("Near","Mid","Far","Max")):
+            raise ValueError("Invalid light parameters")
+        for pt in (pos-origin,pos+delta-origin):
+            if abs(pt.x)>w/2 or abs(pt.y)>d/2:
+                raise ValueError("Light outside Lot: "+name)
+        p.preset = "GROUND_DOWN" if kind=="SPOT" else kind
+        p.color,p.intensity,p.specular = s["color"],s["intensity"],gloss
+        p.radius,p.inner_radius,p.length = s["radius_m"],inner,delta.length
+        lamp = lights.create(ctx,pos,building=obj)
+        lamp.rotation_euler = delta.to_track_quat('-Z','Y').to_euler()
+        lamp.name = name
+        lamp["ny_cull_distance"] = cull
+        expected[name] = list(pos-origin)
+        records[name] = dict(type=kind,direction=list(delta.normalized()),length=delta.length,
+                             radius=s["radius_m"],innerRadius=inner,intensity=s["intensity"],
+                             color=s["color"],specular=gloss,cull=cull)
+
+    spec = recipe["lighting"]
+    compat = spec.get("point_strips",False)
+    if compat:
+        spec = dict(spec,cull="Far")
+    placement = {}
+    for name in spec.get("anchors",[]):
+        low,high = bounds(name)
         axis = int(high.y-low.y>high.x-low.x)
         for j,offset in enumerate(spec["offsets_m"]):
             pos = (low+high)*.5
@@ -71,15 +139,40 @@ def attach(obj,parts,recipe):
             pos[axis] += offset
             if not low[axis]<pos[axis]<high[axis]:
                 raise ValueError("Light outside canopy")
-            lamp = lights.create(ctx,pos,building=obj)
-            lamp.name = f"{name}.down.{j}"
-            expected[lamp.name] = list(pos-Vector((lot.location.x,lot.location.y,0)))
+            place(f"{name}.down.{j}",pos,Vector((0,0,-spec["length_m"])),spec,"SPOT")
+    line = spec.get("perimeter")
+    if line:
+        if not .05<=line["length_m"]<=500:
+            raise ValueError("Invalid line target length")
+        if "structure" in line:
+            from structure_lights import checked_layout
+            plan = checked_layout(obj,parts,bounds,line)
+        else:
+            plan = (("Base",a,b,line,{}) for a,b in perimeter(bounds,line))
+        for i,(label,start,end,params,meta) in enumerate(plan):
+            # Exclude the illuminated canopy footprint from automatic fill.
+            if label.endswith(".Bay") and any(
+                (Vector(pos)+origin-(start+end)*.5).length < spec["radius_m"]
+                for name,pos in expected.items() if records[name]["type"]=="SPOT"):
+                continue
+            key = f"{label}.{i:02}"
+            placement[key] = meta
+            if end is None or compat:
+                count = 1 if end is None else math.ceil((end-start).length/params["radius_m"])
+                point = dict(params,intensity=params["intensity"]/count)
+                if compat:
+                    point["cull"] = "Far"
+                for j in range(count):
+                    pos = start if end is None else start.lerp(end,(j+.5)/count)
+                    place(f"{key}.POINT.{j}",pos,Vector((0,0,-params["radius_m"])),point,"POINT")
+            else:
+                place(key+".LINE",start,end-start,params,"LINE")
     ctx.view_layer.update()
     for other in list(ctx.selected_objects):
         other.select_set(False)
     obj.select_set(True)
     ctx.view_layer.objects.active = obj
-    return dict(size=recipe["size_m"],lights=len(expected),positions=expected,
+    return dict(size=recipe["size_m"],lights=len(expected),positions=expected,parameters=records,placement=placement,
                 region_pixels=np.bincount(labels.ravel(),minlength=5).tolist())
 
 
@@ -104,7 +197,11 @@ def check_reopened(owner,lot,recipe,expected):
         raise ValueError("Lamp identity mismatch")
     for item in items:
         matrix = item["matrix"]
-        if (item["type"]!="SPOT" or not np.allclose(matrix[3:6],[0,0,-1],atol=.001)
+        ref = expected["parameters"][item["name"]]
+        if (item["type"]!=ref["type"] or not np.allclose(matrix[3:6],ref["direction"],atol=.001)
+                or bpy.data.objects[item["name"]].get("ny_cull_distance")!=ref["cull"]
+                or any(not np.allclose(item[k],ref[k],atol=.001) for k in
+                       ("radius","innerRadius","intensity","specular","length","color"))
                 or not np.allclose(matrix[9:],expected["positions"][item["name"]],atol=.001)):
             raise ValueError("Lamp position or direction changed")
     return lamps

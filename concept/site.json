@@ -18,9 +18,25 @@
   "lighting": {
     "anchors": ["Entry.West.canopy","Entry.South.canopy"],
     "offsets_m": [-3,3],
-    "color": [1.0,0.78,0.52],
-    "intensity": 2.2,
-    "radius_m": 4.5,
-    "length_m": 7.5
+    "color": [0.9862,0.8955,0.6838],
+    "intensity": 5.3182,
+    "radius_m": 5.4624,
+    "inner_radius_m": 1.5381,
+    "specular": 1.0,
+    "length_m": 8.0668,
+    "cull": "Max",
+    "perimeter": {
+      "hall": "Hall", "rotunda": "Rotunda",
+      "height_m": 3.4313, "offset_m": 3.6919,
+      "color": [0.9483,0.8583,0.7453],
+      "intensity": 1.6213, "specular": 0.9599,
+      "radius_m": 9.3985, "inner_radius_m": 1.7688,
+      "length_m": 36.6299, "cull": "Max",
+      "structure": {
+        "pier_clearance_m": 1.4, "min_depth_m": 1.5,
+        "probe_span_m": 30, "fill_offset_m": 2.8,
+        "fill_radius_m": 7.5, "fill_gain": 0.85
+      }
+    }
   }
 }

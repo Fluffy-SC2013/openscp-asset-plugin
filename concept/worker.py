@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 from metrics import measure
 
-action, plugin, site_path = sys.argv[sys.argv.index("--")+1:]
+action, plugin, site_path, *options = sys.argv[sys.argv.index("--")+1:]
 folder = Path(bpy.data.filepath).parent
 scene = bpy.context.scene
 config = json.loads((folder/"oracle.json").read_text(encoding="utf8"))
@@ -39,6 +39,8 @@ if action in ("sample","export","full","site"):
         if not all(hasattr(addon,k) for k in ("lot_native","lot_paint","lights")):
             raise ValueError("site requires the full SC5 Asset Editor plugin root")
         config["site"] = json.loads(Path(site_path).read_text(encoding="utf8"))
+        if "point-strips" in options:
+            config["site"]["lighting"]["point_strips"] = True
     if action in ("full","site"):
         from full_native import export
         result["native"] = export(scene,config,folder,addon,native_asset,limit)

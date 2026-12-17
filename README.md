@@ -2,6 +2,10 @@
 
 第一个可验收的用户故事是「把三张 Oracle 参考图交给 Agent，看到三视图，要求只改圆塔，再交给建模师修入口，最后在 OpenSCP 中验证昼夜效果」。当前支持从参考图人工提取配方、无界面构建、版本检查和 Oracle 整楼原生导出。下文中审批、手修合并及 MCP 仍为提案。
 
+## ASSET-9 · 白模工作室
+
+双击 [ASSET-Studio.cmd](ASSET-Studio.cmd) 打开本地 Python 界面。参见 [参考图、Agent 配方和组件](STUDIO.md) 及 [通用结构补光](SITE.md)。
+
 ## ASSET-7 · Lot 和入口照明
 
 [场地配方、CLI 命令与兼容边界](SITE.md) 说明如何使用 1.35.9 完整版生成带 Lot 和灯光的单个 .blend，直接在 OpenSCP 中选择该文件。
