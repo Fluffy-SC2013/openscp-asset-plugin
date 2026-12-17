@@ -67,7 +67,8 @@ def build(dest):
     cfg=json.loads((dest/"recipe.json").read_text(encoding="utf8"))
     caps=json.loads((root/"budgets.json").read_text())["triangle_caps"]
     cap=caps[cfg["category"]][0]
-    w,d,n,h=cfg["width"],cfg["depth"],cfg["floors"],cfg["pitch"]
+    from game_scale import pitch_for
+    w,d,n,h=cfg["width"],cfg["depth"],cfg["floors"],pitch_for(cfg)
     shape=cfg["shape"]
     if not (shape in ("box","court","step","custom","quarter") and 32<=w<=120 and 24<=d<=120
             and type(n)==int and 2<=n<=80 and 4<=h<=10):
@@ -142,10 +143,20 @@ def build(dest):
         if o.name.startswith("Escape"):
             continue
         coords=[list(o.matrix_world@v.co) for v in o.data.vertices]
-        preview.append(dict(points=coords,faces=[list(f.vertices) for f in o.data.polygons],
-                            rgb=list(o.data.materials[0].diffuse_color[:3])))
+        mesh=o.data
+        mesh.calc_loop_triangles()
+        layers=mesh.uv_layers.active
+        # Keep Blender triangulation of concave outlines and face-specific material IDs.
+        preview.append(dict(points=coords,faces=[list(t.vertices) for t in mesh.loop_triangles],
+                            materials=[dict(name=m.name,rgb=list(m.diffuse_color[:3])) for m in mesh.materials],
+                            indices=[t.material_index for t in mesh.loop_triangles],
+                            uv=[[list(layers.data[i].uv) for i in t.loops] for t in mesh.loop_triangles]
+                               if "facade_rows" in o else None))
     (dest/"mesh.json").write_text(json.dumps(preview))
     report=dict(triangles=tris,limit=cap,parking_spaces=stalls,lighting_plan=lamps)
+    coords=np.array([p for o in preview[:-1] for p in o["points"]])
+    report.update(display_floors=n,reference_floors=cfg.get("reference_floors"),
+                  pitch_m=round(h,3),dimensions_m=np.ptp(coords,axis=0).round(3).tolist())
     site=dict(schema="openscp.site/1",size_m=size,tiles=[1,8,9,11,2],resolution=512,paint=strokes)
     (dest/"lot.json").write_text(json.dumps(site,indent=2))
     scene.world=bpy.data.worlds.new("Studio")

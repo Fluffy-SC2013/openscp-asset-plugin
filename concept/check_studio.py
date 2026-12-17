@@ -45,7 +45,12 @@ cfg=json.loads((root/"state17.json").read_text())
 body=quarter_tower.build(cfg,material("Plaster",(.8,.8,.8)),material("Steel",(.2,.2,.2)))
 office,lobby,*columns=body
 assert len(columns)==cfg["tower"]["column_bays"]+1
-assert office["facade_rows"]+1==42
+assert office["facade_rows"]+1==cfg["floors"]==27
+assert cfg["reference_floors"]==42
+from game_scale import pitch_for,tower_height
+assert pitch_for(cfg)>7
+assert abs(tower_height(dict(cfg,floors=30))-cfg["height_m"])<.001
+assert abs(max((o.matrix_world@v.co).z for o in bpy.context.scene.objects for v in o.data.vertices)-224)<.01
 assert sum(p.material_index==0 for p in office.data.polygons)==cfg["tower"]["segments"]
 assert sum(p.material_index==1 for p in office.data.polygons)==4
 objects=list(bpy.context.scene.objects)

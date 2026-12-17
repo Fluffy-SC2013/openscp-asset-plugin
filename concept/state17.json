@@ -1,7 +1,7 @@
 {
   "name": "17 State Street",
   "shape": "quarter", "category": "office",
-  "width": 96, "depth": 94, "floors": 42, "pitch": 6.2, "rotation": 0,
+  "width": 62, "depth": 61, "height_m": 224, "reference_floors": 42, "floors": 27, "rotation": 0,
   "tower": {"radius_fraction": 0.84, "segments": 28, "lobby_m": 10, "column_bays": 9, "module_m": 2.4},
   "components": ["plant","braces"], "parking": false,
   "references": [], "brief": "Manhattan | 17 State Street"

@@ -1,12 +1,12 @@
 """Windows desktop UI for local recipes and Agent handoff."""
 import json
-import math
+from orbit import Orbit
+from game_scale import tower_height
 import os
 import subprocess
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
-import numpy as np
 from PIL import Image,ImageTk,ImageOps
 from studio import ROOT, OUT, BLENDER, draft, launch, load, native
 
@@ -29,7 +29,9 @@ class Studio(tk.Tk):
         self.refs=[]
         self.dest=None
         self.mode="front"
-        self.yaw,self.pitch,self.zoom=.6,.48,1
+        self.orbit=None
+        self.perspective=tk.BooleanVar(value=True)
+        self.yaw,self.pitch,self.zoom=.76,.36,1
         self.mesh=[]
         self.extra={}
         bar=tk.Frame(self,bg=NAVY)
@@ -61,9 +63,11 @@ class Studio(tk.Tk):
         self.shape.pack(side="left")
         self.kind.pack(side="right")
         self.fields={}
+        self.labels={}
         for k,title in [("width","开间总宽  m"),("depth","进深  m"),("floors","楼层数"),("pitch","层高  m"),("rotation","旋转角度  °")]:
             f=row()
-            tk.Label(f,text=title,bg="white").pack(side="left")
+            self.labels[k]=tk.Label(f,text=title,bg="white")
+            self.labels[k].pack(side="left")
             v=tk.StringVar()
             self.fields[k]=v
             ttk.Entry(f,textvariable=v,width=13).pack(side="right")
@@ -95,6 +99,11 @@ class Studio(tk.Tk):
         self.export=ttk.Button(controls,text="导出原生版",command=self.export_tower,state="disabled")
         self.export.pack(side="right")
         ttk.Button(controls,text="Blender",command=self.blender).pack(side="right",padx=6)
+        tools=tk.Frame(main,bg=PAPER)
+        tools.pack(fill="x",pady=(0,6))
+        ttk.Checkbutton(tools,text="透视投影",variable=self.perspective,command=lambda:self.select("orbit")).pack(side="left")
+        ttk.Button(tools,text="重置视角",command=self.reset_view).pack(side="left",padx=6)
+        ttk.Button(tools,text="原版尺度参考",command=self.scales).pack(side="right")
         self.status=tk.StringVar(value="选择预设开始，或载入已有配方")
         tk.Label(main,textvariable=self.status,bg=PAPER,fg=NAVY,anchor="w").pack(side="bottom",fill="x",pady=(10,0))
         self.canvas=tk.Canvas(main,bg="#202b35",highlightthickness=0)
@@ -110,18 +119,48 @@ class Studio(tk.Tk):
             self.configure_recipe(load(path/"recipe.json"))
             self.display(path)
 
+    def reset_view(self):
+        self.yaw,self.pitch,self.zoom=.76,.36,1
+        self.select("orbit")
+
+    def scales(self):
+        win=tk.Toplevel(self)
+        win.title("原版尺度参考  /  LOD1")
+        table=ttk.Treeview(win,columns=("type","n","dims","sample","id"),show="headings",height=12)
+        for key,label,width in zip(table["columns"],["推定档位","数量","中位宽 × 深 × 高 (m)","代表模型 (m)","LOD1 ID"],[135,55,190,190,110]):
+            table.heading(key,text=label)
+            table.column(key,width=width,anchor="center")
+        names={"R1":"住宅 · 低","R2":"住宅 · 中","R3":"住宅 · 高","C1":"商业 · 低",
+               "C2":"商业 · 中","C3":"商业 · 高","C_tall1":"商业 · 高层塔楼",
+               "I1":"工业 · 小型","I2":"工业 · 大型","Eiffel":"地标 · 铁塔",
+               "Clock":"地标 · 钟楼","Gate":"地标 · 城门"}
+        data=json.loads((ROOT/"scales.json").read_text())
+        for key,label in names.items():
+            r=data[key]
+            def dims(values):
+                return " × ".join(f"{v:.1f}" for v in values[:3])
+            table.insert("","end",values=(label,r.get("n",1),dims(r.get("median",[])) or "—",
+                                         dims(r["xyz_minZ"]),r["lod1"]))
+        table.pack(padx=14,pady=12)
+        tk.Label(win,text="Graphics 与 DLC0 抽样。宽深取网格外包，高从地面计，不含 Lot。密度按模板尺度推断。").pack(pady=(0,12))
+
     def template(self,event):
         if SHAPES.get(self.shape.get())=="quarter":
             cfg=load(ROOT/"state17.json")
             cfg.update(references=self.refs,brief=self.brief.get("1.0","end").strip())
             self.configure_recipe(cfg)
         else:
+            if self.labels["pitch"].cget("text")=="建筑总高  m":
+                self.fields["pitch"].set(7.5)
+                self.fields["floors"].set(6)
             for k in ("plant","braces"):
                 self.flags[k].set(False)
         self.sync_components()
 
     def sync_components(self):
         tower=SHAPES.get(self.shape.get())=="quarter"
+        self.labels["pitch"].configure(text="建筑总高  m" if tower else "层高  m")
+        self.labels["floors"].configure(text="表现层数（含首层）" if tower else "楼层数")
         for k,widget in self.component_widgets.items():
             enabled=k=="parking" or tower==(k in ("plant","braces"))
             widget.configure(state="normal" if enabled else "disabled")
@@ -146,7 +185,7 @@ class Studio(tk.Tk):
         self.references(list(dict.fromkeys(self.refs+list(files))))
 
     def configure_recipe(self,cfg):
-        self.extra={k:cfg[k] for k in ("plates","roof_xy","tower","name") if k in cfg}
+        self.extra={k:cfg[k] for k in ("plates","roof_xy","tower","name","reference_floors") if k in cfg}
         if cfg["shape"]=="custom":
             self.shape.configure(values=[*SHAPES,"自定义轮廓"])
             self.shape.set("自定义轮廓")
@@ -155,7 +194,7 @@ class Studio(tk.Tk):
             self.shape.set(next(k for k,v in SHAPES.items() if v==cfg["shape"]))
         self.kind.set(next(k for k,v in TYPES.items() if v==cfg["category"]))
         for k,v in self.fields.items():
-            v.set(cfg.get(k,0))
+            v.set(round(tower_height(cfg),3) if k=="pitch" and cfg["shape"]=="quarter" else cfg.get(k,0))
         for k,v in self.flags.items():
             v.set(cfg["parking"] if k=="parking" else k in cfg["components"])
         self.brief.delete("1.0","end")
@@ -176,6 +215,8 @@ class Studio(tk.Tk):
 
     def snapshot(self):
         values={k:(int if k=="floors" else float)(v.get()) for k,v in self.fields.items()}
+        if self.shape.get()=="弧面办公楼":
+            values["height_m"]=values.pop("pitch")
         if "roof_xy" in self.extra:
             values["roof_xy"]=self.extra["roof_xy"]
         if self.shape.get() in ("自定义轮廓","弧面办公楼"):
@@ -221,9 +262,14 @@ class Studio(tk.Tk):
         cfg=load(dest/"recipe.json")
         ready=cfg["shape"]=="quarter" and not cfg["parking"] and not cfg["rotation"]
         self.export.configure(state="normal" if ready else "disabled")
+        if self.orbit:
+            self.orbit.release()
+            self.orbit=None
+        self.yaw,self.pitch,self.zoom=.76,.36,1
         self.mesh=json.loads((dest/"mesh.json").read_text())
         r=json.loads((dest/"report.json").read_text())
-        self.status.set(f'{r["triangles"]} / {r["limit"]} 三角面    ·    {r["parking_spaces"]} 个车位    ·    {len(r["lighting_plan"])} 处补光建议    ·    拖动旋转，滚轮缩放')
+        dims=" × ".join(f"{v:g}" for v in r.get("dimensions_m",[]))
+        self.status.set((dims+" m    ·    " if dims else "")+f'{r["triangles"]} / {r["limit"]} 三角面    ·    {r["parking_spaces"]} 个车位    ·    {len(r["lighting_plan"])} 处补光建议    ·    拖动旋转，滚轮缩放')
         self.select("front")
 
     def export_tower(self):
@@ -297,22 +343,12 @@ class Studio(tk.Tk):
                 self.image=ImageTk.PhotoImage(ImageOps.contain(im,(w,h)))
             c.create_image(w/2,h/2,image=self.image)
             return
-        ca,sa=math.cos(self.yaw),math.sin(self.yaw)
-        cb,sb=math.cos(self.pitch),math.sin(self.pitch)
-        matrix=np.array([[ca,sa,0],[sa*sb,-ca*sb,-cb],[sa*cb,-ca*cb,sb]])
-        points=[np.array(o["points"])@matrix.T for o in self.mesh]
-        allpts=np.vstack(points)
-        mid=(allpts.max(0)+allpts.min(0))/2
-        scale=min(np.array([w,h])/np.ptp(allpts,axis=0)[:2])*.86*self.zoom
-        faces=[]
-        for obj,pts in zip(self.mesh,points):
-            screen=(pts[:,:2]-mid[:2])*scale+[w/2,h/2]
-            for face in obj["faces"]:
-                q=pts[face]
-                normal=np.cross(q[1]-q[0],q[2]-q[0])
-                strength=.65+.35*abs(normal[2])/max(np.linalg.norm(normal),1e-6)
-                color="#"+"".join(f"{int(v*strength*255):02x}" for v in obj["rgb"])
-                faces.append((q[:,2].mean() if len(obj["points"])>4 else -1e6,screen[face].flatten().tolist(),color))
-        for _,xy,color in sorted(faces,key=lambda f:f[0]):
-            c.create_polygon(xy,fill=color,outline="#77838a",width=.5)
-        c.create_text(14,15,anchor="nw",text="几何预览    /    贴图请查看渲染图",fill="white")
+        if self.orbit is None:
+            self.orbit=Orbit(self.mesh)
+        factor=2 if self.orbit.ctx and w*h<1400000 else 1
+        frame=self.orbit.render((w*factor,h*factor),self.yaw,self.pitch,self.zoom,self.perspective.get())
+        if factor>1:
+            frame=frame.resize((w,h),Image.Resampling.BILINEAR)
+        self.image=ImageTk.PhotoImage(frame)
+        c.create_image(w/2,h/2,image=self.image)
+        c.create_text(14,15,anchor="nw",text="透视" if self.perspective.get() else "正交",fill="white")

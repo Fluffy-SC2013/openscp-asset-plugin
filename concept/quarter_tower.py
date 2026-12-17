@@ -115,7 +115,9 @@ def plant(w,d,z,white,metal,cladding,braces):
 
 
 def build(cfg,white,metal):
-    w,d,n,h=map(cfg.get,("width","depth","floors","pitch"))
+    from game_scale import pitch_for
+    w,d,n=map(cfg.get,("width","depth","floors"))
+    h=pitch_for(cfg)
     options=cfg.get("tower",{})
     seg=options.get("segments",28)
     frac=options.get("radius_fraction",.84)
