@@ -14,6 +14,20 @@ from metrics import digest
 
 
 def run(args):
+    if args.action in ("scale","model"):
+        from auto_scale import resolve
+        from studio import draft,load,launch
+        if not args.revision:
+            raise ValueError("Expected a Studio recipe path")
+        cfg=load(Path(args.revision))
+        if not cfg.get("scale"):
+            raise ValueError("Set scale.type and measure scale.views or scale.ratio first")
+        if args.action=="scale":
+            return dict(scale=resolve(cfg)["scale_report"])
+        dest=draft(cfg)
+        if launch(dest,args.blender).wait():
+            raise RuntimeError(str(dest)+"\n"+(dest/"build.log").read_text(encoding="utf8",errors="replace")[-800:])
+        return dict(output=str(dest),**json.loads((dest/"report.json").read_text()))
     blender = args.blender or shutil.which("blender") or "D:/blender/blender.exe"
     cmd = [blender,"-b","--factory-startup","-Y","-t","12","--python-exit-code","1"]
     if args.action in ("build","build-full"):
@@ -59,7 +73,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action",choices=["build","build-full","inspect","validate","sample","export","full","site"])
+    parser.add_argument("action",choices=["scale","model","build","build-full","inspect","validate","sample","export","full","site"])
     parser.add_argument("revision",nargs="?")
     parser.add_argument("--site",default=root/"site.json")
     parser.add_argument("--point-strips",action="store_true",

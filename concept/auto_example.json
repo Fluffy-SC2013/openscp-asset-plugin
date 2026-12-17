@@ -1,0 +1,9 @@
+{
+  "shape": "court",
+  "components": ["fan","pipes"],
+  "parking": true,
+  "scale": {
+    "type": "residential",
+    "ratio": [100, 74, 150]
+  }
+}

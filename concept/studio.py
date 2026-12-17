@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from auto_scale import resolve
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT.parent/"tmp"/"studio"
@@ -14,6 +15,7 @@ BLENDER=os.getenv("BLENDER_PATH") or shutil.which("blender") or "D:/blender/blen
 
 
 def draft(config):
+    config=resolve(config)
     OUT.mkdir(parents=True,exist_ok=True)
     dest=Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"),dir=OUT))
     refs=[]
@@ -25,12 +27,14 @@ def draft(config):
         shutil.copyfile(source,path)
         refs.append(path.name)
     (dest/"recipe.json").write_text(json.dumps(dict(config,references=refs),indent=2,ensure_ascii=False),encoding="utf8")
+    if config.get("scale_report"):
+        (dest/"scale.json").write_text(json.dumps(config["scale_report"],indent=2),encoding="utf8")
     return dest
 
 
-def launch(dest):
+def launch(dest,blender=None):
     with (dest/"build.log").open("wb") as log:
-        return subprocess.Popen([BLENDER,"-b","--factory-startup","-Y","-t","10","--python-exit-code","1",
+        return subprocess.Popen([blender or BLENDER,"-b","--factory-startup","-Y","-t","10","--python-exit-code","1",
                                  "-P",str(ROOT/"studio_build.py"),"--",str(dest)],
                                 stdout=log,stderr=subprocess.STDOUT)
 
@@ -52,6 +56,9 @@ def load(path):
 
 
 if __name__=="__main__":
+    if len(sys.argv)==3 and sys.argv[1]=="--scale":
+        print(json.dumps(resolve(load(Path(sys.argv[2])))["scale_report"],indent=2))
+        sys.exit(0)
     if len(sys.argv)==4 and sys.argv[1]=="--native":
         proc,log=native(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve())
         code=proc.wait()

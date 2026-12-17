@@ -70,10 +70,12 @@ def build(dest):
     from game_scale import pitch_for
     w,d,n,h=cfg["width"],cfg["depth"],cfg["floors"],pitch_for(cfg)
     shape=cfg["shape"]
-    if not (shape in ("box","court","step","custom","quarter") and 32<=w<=120 and 24<=d<=120
-            and type(n)==int and 2<=n<=80 and 4<=h<=10):
+    if not (shape in ("box","court","step","custom","quarter") and 4<=w<=240 and 4<=d<=240
+            and type(n)==int and (2 if shape in ("step","quarter") else 1)<=n<=80 and 4<=h<=10):
         raise ValueError("Invalid dimensions, floors or shape")
     components=cfg["components"]
+    if (w<24 or d<16) and components:
+        raise ValueError("小型地块请先关闭标准尺寸的屋顶或外墙组件")
     if not set(components)<=set(("fan","tank","pipes","escape","plant","braces")):
         raise ValueError("Unknown component")
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -154,6 +156,8 @@ def build(dest):
                                if "facade_rows" in o else None))
     (dest/"mesh.json").write_text(json.dumps(preview))
     report=dict(triangles=tris,limit=cap,parking_spaces=stalls,lighting_plan=lamps)
+    if "scale_report" in cfg:
+        report["scale"]=cfg["scale_report"]
     coords=np.array([p for o in preview[:-1] for p in o["points"]])
     report.update(display_floors=n,reference_floors=cfg.get("reference_floors"),
                   pitch_m=round(h,3),dimensions_m=np.ptp(coords,axis=0).round(3).tolist())

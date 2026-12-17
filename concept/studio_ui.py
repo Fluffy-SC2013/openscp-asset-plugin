@@ -2,6 +2,7 @@
 import json
 from orbit import Orbit
 from game_scale import tower_height
+from auto_scale import resolve, DATA, FAMILIES
 import os
 import subprocess
 import tkinter as tk
@@ -104,6 +105,7 @@ class Studio(tk.Tk):
         ttk.Checkbutton(tools,text="透视投影",variable=self.perspective,command=lambda:self.select("orbit")).pack(side="left")
         ttk.Button(tools,text="重置视角",command=self.reset_view).pack(side="left",padx=6)
         ttk.Button(tools,text="原版尺度参考",command=self.scales).pack(side="right")
+        ttk.Button(tools,text="自动定尺",command=self.auto_size).pack(side="right",padx=5)
         self.status=tk.StringVar(value="选择预设开始，或载入已有配方")
         tk.Label(main,textvariable=self.status,bg=PAPER,fg=NAVY,anchor="w").pack(side="bottom",fill="x",pady=(10,0))
         self.canvas=tk.Canvas(main,bg="#202b35",highlightthickness=0)
@@ -122,6 +124,37 @@ class Studio(tk.Tk):
     def reset_view(self):
         self.yaw,self.pitch,self.zoom=.76,.36,1
         self.select("orbit")
+
+    def auto_size(self):
+        win=tk.Toplevel(self)
+        win.title("从参考比例推导游戏尺寸")
+        frame=ttk.Frame(win,padding=18)
+        frame.pack()
+        types={"住宅":"residential","商业":"commercial","办公楼":"office","工业":"industrial","地标":"landmark"}
+        select=ttk.Combobox(frame,state="readonly",values=[*types,*DATA],width=24)
+        select.set({"office":"办公楼","landmark":"地标","low_rise":"住宅"}.get(TYPES[self.kind.get()],"商业"))
+        select.pack(anchor="w")
+        ttk.Label(frame,text="参考比例   宽 / 深 / 总高（任意相同单位）").pack(pady=(14,4))
+        ratio=ttk.Entry(frame,width=34)
+        ratio.pack(fill="x")
+        ttk.Label(frame,text="例如 100 80 320。只套用样本时选择具体档位并留空。").pack(pady=6)
+        def apply():
+            try:
+                kind=types.get(select.get(),select.get())
+                spec={"type":kind}
+                if ratio.get().strip():
+                    spec["ratio"]=[float(x) for x in ratio.get().replace("/"," ").split()]
+                else:
+                    spec["sample_only"]=True
+                base=self.values()
+                base.pop("category")
+                cfg=resolve(dict(base,scale=spec))
+                self.configure_recipe(cfg)
+                self.status.set(f'已套用 {cfg["scale_report"]["profile"]}   ·   {cfg["width"]} × {cfg["depth"]} × {cfg["height_m"]} m   ·   {cfg["floors"]} 层，生成后更新预览')
+                win.destroy()
+            except Exception as exc:
+                messagebox.showerror("定尺失败",str(exc),parent=win)
+        ttk.Button(frame,text="套用到配方",command=apply).pack(pady=6)
 
     def scales(self):
         win=tk.Toplevel(self)
@@ -185,6 +218,9 @@ class Studio(tk.Tk):
         self.references(list(dict.fromkeys(self.refs+list(files))))
 
     def configure_recipe(self,cfg):
+        if cfg.get("scale") and not cfg.get("scale_report"):
+            cfg=resolve(cfg)
+        self.sizing=cfg.get("scale")
         self.extra={k:cfg[k] for k in ("plates","roof_xy","tower","name","reference_floors") if k in cfg}
         if cfg["shape"]=="custom":
             self.shape.configure(values=[*SHAPES,"自定义轮廓"])
@@ -201,6 +237,7 @@ class Studio(tk.Tk):
         self.brief.insert("1.0",cfg.get("brief",""))
         self.references(cfg.get("references",[]))
         self.sync_components()
+        self.initial=self.values()
 
     def read(self):
         path=filedialog.askopenfilename(initialdir=OUT,filetypes=[("配方","*.json")])
@@ -213,7 +250,7 @@ class Studio(tk.Tk):
             except Exception as exc:
                 messagebox.showerror("读取失败",str(exc))
 
-    def snapshot(self):
+    def values(self):
         values={k:(int if k=="floors" else float)(v.get()) for k,v in self.fields.items()}
         if self.shape.get()=="弧面办公楼":
             values["height_m"]=values.pop("pitch")
@@ -221,15 +258,22 @@ class Studio(tk.Tk):
             values["roof_xy"]=self.extra["roof_xy"]
         if self.shape.get() in ("自定义轮廓","弧面办公楼"):
             values.update(self.extra)
-        return draft(dict(values,shape=SHAPES.get(self.shape.get(),"custom"),category=TYPES[self.kind.get()],
+        return dict(values,shape=SHAPES.get(self.shape.get(),"custom"),category=TYPES[self.kind.get()],
                      components=[k for k,v in self.flags.items() if k!="parking" and v.get()],
-                     parking=self.flags["parking"].get(),brief=self.brief.get("1.0","end").strip(),references=self.refs))
+                     parking=self.flags["parking"].get(),brief=self.brief.get("1.0","end").strip(),references=self.refs)
+
+    def snapshot(self):
+        values=self.values()
+        if self.sizing and all(values.get(k)==self.initial.get(k) for k in
+                               ("width","depth","height_m","pitch","floors","shape","components","category","references")):
+            values["scale"]=self.sizing
+        return draft(values)
 
     def handoff(self):
         try:
             task=self.snapshot()
             self.clipboard_clear()
-            self.clipboard_append(f"请读取 {task / 'recipe.json'} 及同目录参考图，根据要求调整新配方并用 concept/studio.py 生成白模。")
+            self.clipboard_append(f"请读取 {task / 'recipe.json'} 及同目录参考图，按 SCALES.md 的 Agent 自动定尺流程识别类型和主体比例，另存带 scale 的新配方。先用 python concept/studio.py --scale 核对，再生成白模。保留我明确指定的尺寸。")
             self.status.set("任务已保存，已复制给 Agent 的提示词     "+task.name)
             os.startfile(task)
         except Exception as exc:

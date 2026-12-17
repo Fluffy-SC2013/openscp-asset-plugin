@@ -17,6 +17,10 @@ python concept/studio.py --native '上一步输出的版本目录' '包含 ny_fa
 
 tower.radius_fraction 是半径与短边之比，segments 控制圆弧分段，column_bays 用奇数保证正中留门，module_m 是窗格目标宽度。机房 plant 与其附属钢架 braces 可以开关。通用扫描可用 scan_parts 排除屋顶设备，structure.piers 指定有序柱心，雨棚使用 anchor_angle 指定灯列朝向。
 
+## Agent 自动定尺
+
+新任务通过「保存 Agent 任务」交给视觉 Agent。Agent 量取目标建筑的比例，调用 [自动定尺流程](SCALES.md) 输出尺寸和表现层数。也可直接点击「自动定尺」，选择用途并填写宽、深、高比例。已知档位可以只选具体样本。预览参数可继续手动调整。无 scale 字段的历史配方仍按原参数生成。
+
 ## 工作流程
 
 - 无参考图时选择建筑类型、尺寸、楼层和组件，点击「生成白模与三视图」。3D 视图用鼠标拖转、滚轮缩放。可切换透视与正交模式，逐像素计算遮挡，滚轮缩放后用重置视角恢复。安装 moderngl 可用 GPU 预览窗带与材质分区。没有可用 OpenGL 上下文时使用 CPU 深度缓冲，仅显示基础颜色。旧版快照缺少分面材质和精确三角剖分，需要重新生成才能显示这些细节。透明楼梯和停车线请看渲染或打开 Blender。

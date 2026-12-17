@@ -30,3 +30,45 @@ Studio 的「原版尺度参考」读取 [scales.json](concept/scales.json)。�
 python -B concept/scale_samples.py 'SimCityData 目录' 'sc5-asset-packager-0.8.0/engine 目录'
 python concept/check_orbit.py
 ~~~
+
+## Agent 自动定尺 · ASSET-12
+
+Agent 从图像读出用途、比例和遮挡情况，定尺器从 scales.json 取绝对尺度，Blender 只接收换算完成的参数。普通照片的语义判断由视觉 Agent 完成，无需上传到第三方服务。无需事先填写米数或楼层。
+
+~~~powershell
+python concept/agent.py scale concept/auto_example.json
+python concept/agent.py model concept/auto_example.json
+~~~
+
+第一条只输出 JSON，第二条执行同样的定尺并生成独立版本。也可直接用 Studio 载入配方。每版的 scale.json 保留样本、比例、目标尺寸、层高和告警。report.json 的 dimensions_m 是实际网格外包，可能比名义宽深多出檐口、柱子。输出目录由命令返回。
+
+### 从照片准备配方
+
+1. Agent 查看 references 和用户要求，确定目标楼和主要立面。建筑类型写在 scale.type。先用 residential、commercial、office、industrial 或 landmark。已知密度时优先指定 R1/R2/R3、C1/C2/C3/C_tall1、I1/I2、Gate/Clock/Eiffel。category 只控制预算，可以省略让程序按类型选定。
+2. 有多栋楼时用目标建筑轮廓，排除阴影、邻楼和 Lot。已完成透视校正时填 ratio 为同一尺度的 [宽,深,总高]。也可以像下例这样在源图上标注。两种输入择一即可。
+3. views.image 从 1 开始，对应 references 顺序。box 是按照片方向校正后的像素 [左,上,右,下]。front 表示总高/宽，side 为总高/深，plan 为深/宽。只有透明背景且已单独抠出目标时才可省略 box 自动量取透明轮廓。不同图片的像素长度不能直接相除。同方向多次测量取中位数。
+4. 斜视图可用 correction 修正投影后的比值。正投影默认 1。避免把斜向投影的建筑对角线当作单面宽。下面的 1.55 是对 17 State Street 斜视图的估计，按接近对角视角及俯角补偿，仅适用于这张图。其他楼须重新判断，不确定时优先用正视图或更可靠的已知尺寸。
+
+~~~json
+{
+  "references": ["harbour.png", "roof.png"],
+  "shape": "quarter",
+  "components": ["plant","braces"],
+  "reference_floors": 42,
+  "scale": {
+    "type": "office",
+    "views": [
+      {"image":1,"view":"front","box":[103,136,239,454],"correction":1.55},
+      {"image":2,"view":"plan","box":[211,95,358,239]}
+    ]
+  }
+}
+~~~
+
+### 换算与复核
+
+- 在类型候选内比较各方向比例与样本比例的对数距离。密度由比例推断会有歧义，明确指定档位优先。仅有一张正面照时由样本补深度，只有平面图时由样本补高度。没有参考图可只写具体档位。有图但主动忽略时加 sample_only 为 true。
+- 保持样本的典型占地面积，按深宽比求宽和深，再由高宽比求高。已知一个绝对尺寸可指定 scale.anchor_m，例如 {"height":224}，以其统一缩放三轴。用户指定整套尺寸时移除 scale 直接用手动配方。
+- 先扣除机房、屋顶设备和独立大堂等固定高度。按用途给出视觉层高偏好，选择满足 4–10 米限制、层高最接近偏好的整数层数，反算实际节距。scale.preferred_pitch 可覆盖默认偏好。该偏好为建模经验，不是普查实测。reference_floors 不参与计算。工业厂房和异形地标的层数表示可见分段，不能据此推断真实楼层。
+- 默认体量是 box。可配 court、step、custom、quarter。轮廓、附属设备和用途是独立参数，定尺不会自动复刻立面。小型住宅使用空组件列表，弧面塔楼要求短边至少 32 米。无可行层数时检查选区、透视、屋顶设备及已知尺度，避免强行压扁模型。
+- Studio 的「自动定尺」可直接输入同单位宽、深、总高，或留空并点选具体样本。手动调整尺寸、层数、组件或替换图片后，下一次保存将切回手动。CLI 中有 scale 字段时以定尺结果为准，保留固定版本应先复制配方并移除 scale。
