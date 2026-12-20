@@ -41,9 +41,9 @@ def stage(editor, hq, batch):
             "Missing full SC5 editor")
     check_batch(hq,batch)
     folder = Path(tempfile.mkdtemp(prefix="HQ-release-",dir=ROOT/"tmp"))
-    archive = folder/"OpenSCP-ASSET-Oracle-HQ-Windows.zip"
+    archive = folder/"OpenSCP-Asset-Plugin-v0.1.0-Windows.zip"
     with ZipFile(archive,"x",ZIP_DEFLATED,compresslevel=4) as z:
-        for pattern in ("*.md","ASSET-*.cmd","requirements.txt","concept/*.py","concept/*.json",
+        for pattern in ("*.md","docs/RELEASE.md","ASSET-*.cmd","requirements.txt","concept/*.py","concept/*.json",
                         "concept/*.cmd",".agents/skills/openscp-building/SKILL.md"):
             for source in sorted(ROOT.glob(pattern)):
                 if source.name!="AGENTS.md":
