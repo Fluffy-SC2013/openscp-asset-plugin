@@ -23,7 +23,6 @@ def positive(v):
 
 def observations(spec,refs):
     """Measurements refer to building edges, never the dimensions of a street photograph."""
-    from PIL import Image,ImageOps
     ratios={"front":[],"plan":[],"side":[]}
     evidence=[]
     if "ratio" in spec:
@@ -35,6 +34,7 @@ def observations(spec,refs):
         index=view["image"]
         if type(index)!=int or not 1<=index<=len(refs):
             raise ValueError("Reference image number out of range (starts at 1)")
+        from PIL import Image,ImageOps
         with Image.open(refs[index-1]) as im:
             img=ImageOps.exif_transpose(im)
             rect=view.get("box")

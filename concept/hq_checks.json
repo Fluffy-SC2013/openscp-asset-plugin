@@ -1,0 +1,183 @@
+{
+  "A": {
+    "by_type": {
+      "LINE": 15,
+      "SPOT": 4
+    },
+    "dimensions": [
+      66.88,
+      136.78,
+      67.08
+    ],
+    "file": "Oracle-A.blend",
+    "letter": "A",
+    "lights": 19,
+    "limit": 4000,
+    "lot": [
+      95,
+      152
+    ],
+    "region_pixels": [
+      190860,
+      52004,
+      8461,
+      4290,
+      6529
+    ],
+    "reopened": true,
+    "sha256": "f6f30a7030d9a1bf0d33b4c0adce9cca29ca7ffebfd847a17eedefb6c43f39ed",
+    "triangles": 3420,
+    "window_faces": 266
+  },
+  "B": {
+    "by_type": {
+      "LINE": 15,
+      "SPOT": 4
+    },
+    "dimensions": [
+      66.88,
+      136.78,
+      91.08
+    ],
+    "file": "Oracle-B.blend",
+    "letter": "B",
+    "lights": 19,
+    "limit": 4000,
+    "lot": [
+      95,
+      152
+    ],
+    "region_pixels": [
+      190860,
+      52004,
+      8461,
+      4290,
+      6529
+    ],
+    "reopened": true,
+    "sha256": "2033baa3375d7dea5f33f92d92cfe208a29eb8b8c7451564676db815c72b994c",
+    "triangles": 3786,
+    "window_faces": 329
+  },
+  "C": {
+    "by_type": {
+      "LINE": 15,
+      "SPOT": 4
+    },
+    "dimensions": [
+      66.88,
+      136.78,
+      123.08
+    ],
+    "file": "Oracle-C.blend",
+    "letter": "C",
+    "lights": 19,
+    "limit": 4000,
+    "lot": [
+      95,
+      152
+    ],
+    "region_pixels": [
+      190860,
+      52004,
+      8461,
+      4290,
+      6529
+    ],
+    "reopened": true,
+    "sha256": "83bc2516c87e5ed7536e2a40648f3314551cb3dee891245500f8a13fc4030e9b",
+    "triangles": 3985,
+    "window_faces": 413
+  },
+  "D": {
+    "by_type": {
+      "LINE": 15,
+      "SPOT": 4
+    },
+    "dimensions": [
+      66.88,
+      136.78,
+      107.08
+    ],
+    "file": "Oracle-D.blend",
+    "letter": "D",
+    "lights": 19,
+    "limit": 4000,
+    "lot": [
+      95,
+      152
+    ],
+    "region_pixels": [
+      190860,
+      52004,
+      8461,
+      4290,
+      6529
+    ],
+    "reopened": true,
+    "sha256": "65740e4bfb9d6050adad7b52e2da3e0fe16cfbef890da51cce0cd4136926246b",
+    "triangles": 3741,
+    "window_faces": 371
+  },
+  "E": {
+    "by_type": {
+      "LINE": 4,
+      "SPOT": 4
+    },
+    "dimensions": [
+      157.13,
+      67.9,
+      96.0
+    ],
+    "file": "Oracle-E.blend",
+    "letter": "E",
+    "lights": 8,
+    "limit": 4000,
+    "lot": [
+      184,
+      92
+    ],
+    "region_pixels": [
+      14526,
+      73760,
+      144260,
+      1660,
+      27938
+    ],
+    "reopened": true,
+    "sha256": "529b18eb293fce32a2c6e9c7604858c597739a5b6e0ee62ddd75edea89d0fba1",
+    "triangles": 3940,
+    "window_faces": 486
+  },
+  "F": {
+    "by_type": {
+      "LINE": 25,
+      "POINT": 9,
+      "SPOT": 4
+    },
+    "dimensions": [
+      220.44,
+      89.36,
+      79.88
+    ],
+    "file": "Oracle-F.blend",
+    "letter": "F",
+    "lights": 38,
+    "limit": 4000,
+    "lot": [
+      244,
+      122
+    ],
+    "region_pixels": [
+      11520,
+      108426,
+      125984,
+      4004,
+      12210
+    ],
+    "reopened": true,
+    "sha256": "87a3312bd89669105e51135ae5d64aaf89142112d37d0ab7ec288dbe01e9162d",
+    "triangles": 3954,
+    "window_faces": 446
+  }
+}

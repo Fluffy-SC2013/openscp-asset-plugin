@@ -1,0 +1,21 @@
+{
+  "letter": "E",
+  "category": "office",
+  "references": [
+    "../Oracle-HQ/references/2dc945fa.png",
+    "../Oracle-HQ/references/a855145a.png"
+  ],
+  "measurement": "Plan image 3, x38..750 y61..351. Centers (183,205),(605,210). Image 2 left tower y157..571 / diameter 282, ellipse 78/282 correct by 1.04. Bridge spans x252..534.",
+  "scale": {
+    "type": "C2",
+    "ratio": [
+      712,
+      290,
+      435
+    ],
+    "anchor_m": {
+      "width": 157.13
+    },
+    "preferred_pitch": 8
+  }
+}

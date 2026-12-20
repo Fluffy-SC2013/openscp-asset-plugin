@@ -1,4 +1,18 @@
-# ASSET · OpenSCP Asset Plugin 概念设计 0.1
+# ASSET Studio · OpenSCP Asset Plugin
+
+## Windows · Oracle HQ
+
+[快速开始与六栋验收表 / Quick start](GAME.md) · [Oracle HQ 预览 / Gallery](Oracle-HQ/Oracle-HQ.png)
+
+解压完整包，在 Codex 中打开解压后的根目录，上传参考图并说「按图片制作 OpenSCP 游戏建筑」。Codex 读取参考图、校准游戏尺寸、建模、配置 SC5 原生材质和窗户、绘制地面并自动布光。成品为含建筑与场地的 .blend。完整原件在 Oracle-HQ 目录，双击 ASSET-Oracle.cmd 可重新生成全部六栋。
+
+Extract the full Windows archive, open its root folder in Codex, attach your references and ask for an OpenSCP building. Codex handles measurements, modeling, native SC5 materials, lot painting and lighting. Oracle-HQ contains the six original scenes. Run ASSET-Oracle.cmd to regenerate them.
+
+可选的双语工作室需要带 Tk 的 Python。执行 `python -m pip install -r requirements.txt`，双击 `ASSET-Studio.cmd`，顶栏切换语言。生成预览后点击「导出原生版」。
+
+For the optional bilingual UI, install Python with Tk, run `python -m pip install -r requirements.txt`, launch `ASSET-Studio.cmd`, select English, build a preview and choose **Export native**.
+
+## 早期概念验证记录
 
 第一个可验收的用户故事是「把三张 Oracle 参考图交给 Agent，看到三视图，要求只改圆塔，再交给建模师修入口，最后在 OpenSCP 中验证昼夜效果」。当前支持从参考图人工提取配方、无界面构建、版本检查和 Oracle 整楼原生导出。下文中审批、手修合并及 MCP 仍为提案。
 

@@ -14,6 +14,10 @@ from metrics import digest
 
 
 def run(args):
+    if args.action=="hq":
+        from oracle_hq import rebuild
+        from studio import BLENDER
+        return rebuild(args.blender or BLENDER,args.plugin_root,args.revision or "ABCDEF")
     if args.action in ("scale","model"):
         from auto_scale import resolve
         from studio import draft,load,launch
@@ -84,14 +88,14 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action",choices=["scale","model","build","build-full","inspect","validate","sample","export","full","site"])
+    parser.add_argument("action",choices=["hq","scale","model","build","build-full","inspect","validate","sample","export","full","site"])
     parser.add_argument("revision",nargs="?")
     parser.add_argument("--native",action="store_true",help="Convert the new Studio model and verify its saved scene")
     parser.add_argument("--site",default=root/"site.json")
     parser.add_argument("--point-strips",action="store_true",
                         help="Approximate LINE with POINT for older OpenSCP readers (site only)")
     parser.add_argument("--blender",default=os.getenv("BLENDER_PATH"))
-    parser.add_argument("--plugin-root",default=os.getenv("SC5_PLUGIN_ROOT",root.parent/"tmp"))
+    parser.add_argument("--plugin-root",default=os.getenv("SC5_PLUGIN_ROOT",root.parent/("SC5" if (root.parent/"SC5/ny_facade").is_dir() else "tmp")))
     try:
         print(json.dumps({"ok":True,**run(parser.parse_args())}))
     except Exception as error:

@@ -1,0 +1,22 @@
+{
+  "letter": "F",
+  "category": "office",
+  "references": [
+    "../Oracle-HQ/references/24e0c4b6.png",
+    "../Oracle-HQ/references/d57193af.png",
+    "../Oracle-HQ/references/7b59d733.png"
+  ],
+  "measurement": "Image 6 outer (173,15)-(926,560), inner (127,272)-(694,677), drum (458,210) diameter 270. Rotate chord -35.9 degrees, sagitta ~108, depth from y+143 to -234. Image 5 drum y208..512 vs diameter 253, ellipse 90/253 correct by 1.07. Height rounded to campus pitch.",
+  "scale": {
+    "type": "C2",
+    "ratio": [
+      930,
+      377,
+      337
+    ],
+    "anchor_m": {
+      "width": 220.44
+    },
+    "preferred_pitch": 8
+  }
+}

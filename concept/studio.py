@@ -11,7 +11,16 @@ from auto_scale import resolve
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT.parent/"tmp"/"studio"
-BLENDER=os.getenv("BLENDER_PATH") or shutil.which("blender") or "D:/blender/blender.exe"
+
+
+def find_blender():
+    installed=Path(os.environ.get("ProgramFiles","C:/Program Files"))/"Blender Foundation"
+    choices=[ROOT.parent/"blender"/"blender.exe",*sorted(installed.glob("Blender 5.*/blender.exe"),reverse=True)]
+    return (os.getenv("BLENDER_PATH") or next((str(p) for p in choices if p.is_file()),None)
+            or shutil.which("blender") or "D:/blender/blender.exe")
+
+
+BLENDER=find_blender()
 
 
 def draft(config):
